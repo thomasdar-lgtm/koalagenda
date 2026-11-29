@@ -177,8 +177,6 @@ data class Jour(
                 remplacement = (m["remplacement"] as? String).orEmpty(),
                 note = (m["note"] as? String).orEmpty(),
                 majLe = anyToLong(m["majLe"]),
-                fin = anyToDate(m["fin"]),
-                type = (m["type"] as? String) ?: "rdv",
             )
         }
     }

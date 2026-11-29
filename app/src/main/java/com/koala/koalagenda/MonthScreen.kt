@@ -57,6 +57,7 @@ import java.time.temporal.ChronoUnit
 
 val FondEnfants: Color get() = Theme.enfants
 val CouleurFerie: Color get() = Theme.ferie
+val CouleurEvt = Color(0xFFF08A6A)
 
 /** Texte sans marge interne : centré pour de vrai dans les petites cases. */
 val Serre = androidx.compose.ui.text.TextStyle(
