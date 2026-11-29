@@ -82,6 +82,7 @@ fun MonthScreen(
     onNewEvent: () -> Unit,
     onReglages: () -> Unit,
     onNewAnniv: () -> Unit,
+    onNewEvt: () -> Unit,
     selection: Selection?,
     onSelection: (Selection?) -> Unit,
     onValider: (Selection) -> Unit,
@@ -132,6 +133,7 @@ fun MonthScreen(
                             2 -> joursOrdo(state.jours, moi).let { onSelection(Selection(true, Etat.TRAVAIL, it, it)) }
                             3 -> joursEtat(state.jours, moi, Etat.CONGE).let { onSelection(Selection(false, Etat.CONGE, it, it)) }
                             4 -> onSelection(Selection(false, Etat.REPOS, emptySet(), emptySet(), echange = true))
+                            5 -> onNewEvt()
                         }
                     },
                 )
@@ -375,16 +377,24 @@ fun LigneEvenement(e: Evenement, showDate: Boolean, onClick: () -> Unit) = Row(
         }
         Spacer(Modifier.width(10.dp))
     }
-    Box(Modifier.width(4.dp).height(36.dp).clip(RoundedCornerShape(2.dp)).background(pourColor(e.pour)))
+    Box(Modifier.width(4.dp).height(36.dp).clip(RoundedCornerShape(2.dp)).background(if (e.estEvt) CouleurEvt else pourColor(e.pour)))
     Spacer(Modifier.width(10.dp))
     Column(Modifier.weight(1f)) {
         Text(
-            e.titre.ifBlank { "Rdv" }, color = Encre, fontWeight = FontWeight.Bold, fontSize = 15.sp,
+            e.titre.ifBlank { if (e.estEvt) "Évènement" else "Rdv" }, color = Encre, fontWeight = FontWeight.Bold, fontSize = 15.sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Text(
             buildString {
-                append(if (e.journee) "Journée" else e.heure.replace(":", "h"))
+                append(
+                    when {
+                        e.estEvt && e.fin != null && e.fin.isAfter(e.date) ->
+                            "Du ${e.date.dayOfMonth} ${MOIS[e.date.monthValue - 1].take(4)}. au ${e.fin.dayOfMonth} ${MOIS[e.fin.monthValue - 1].take(4)}."
+                        e.estEvt -> "Évènement"
+                        e.journee -> "Journée"
+                        else -> e.heure.replace(":", "h")
+                    }
+                )
                 append(" · ").append(pourLabel(e.pour))
                 if (e.prive) append(" · 🔒")
                 if (e.rappel >= 0) append(" · 🔔")
@@ -418,11 +428,9 @@ private fun MenuAjout(couleurMoi: Color, onDismiss: () -> Unit, onChoix: (Int) -
                 Triple(R.drawable.ajout_ordo, "Ordo", Color(0xFF4469B8)),
                 Triple(R.drawable.ajout_conges, "Congés", Color(0xFF2E9283)),
                 Triple(R.drawable.ajout_echange, "Échanger\nun repos", Color(0xFF3F9670)),
+                Triple(R.drawable.ajout_evt, "Évènement", Color(0xFFD9706F)),
             )
-            // Rdv en grand, puis deux lignes de deux
-            Tuile(tuiles[0], Modifier.fillMaxWidth().height(84.dp), large = true) { onChoix(0) }
-            Spacer(Modifier.height(10.dp))
-            for (ligne in listOf(listOf(1, 2), listOf(3, 4))) {
+            for (ligne in listOf(listOf(0, 5), listOf(1, 2), listOf(3, 4))) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ligne.forEach { i -> Tuile(tuiles[i], Modifier.weight(1f).height(116.dp), large = false) { onChoix(i) } }
                 }

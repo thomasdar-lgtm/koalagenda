@@ -50,14 +50,29 @@ fun EventScreen(
     BackHandler { onBack() }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-        TopBar(if (isNew) "Nouveau rdv" else "Rdv", onBack)
+        TopBar(
+            when {
+                e.estEvt && isNew -> "Nouvel évènement"
+                e.estEvt -> "Évènement"
+                isNew -> "Nouveau rdv"
+                else -> "Rdv"
+            },
+            onBack,
+        )
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             OutlinedTextField(
                 e.titre, { e = e.copy(titre = it) }, label = { Text("Titre") },
                 singleLine = true, modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (e.estEvt) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DateChamp("Du", e.date, Modifier.weight(1f), court = true) { d ->
+                    e = e.copy(date = d, fin = e.fin?.takeIf { it.isAfter(d) })
+                }
+                DateChamp("Au", e.dernierJour, Modifier.weight(1f), court = true) { d ->
+                    e = if (d.isAfter(e.date)) e.copy(fin = d) else e.copy(date = d, fin = null)
+                }
+            } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DateChamp("Date", e.date, Modifier.weight(1.6f)) { e = e.copy(date = it) }
                 HeureChamp("Heure", e.heureLocale(), Modifier.weight(1f), onJournee = { e = e.copy(heure = "") }) {
                     e = e.copy(heure = "%02d:%02d".format(it.hour, it.minute))

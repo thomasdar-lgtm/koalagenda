@@ -177,6 +177,8 @@ data class Jour(
                 remplacement = (m["remplacement"] as? String).orEmpty(),
                 note = (m["note"] as? String).orEmpty(),
                 majLe = anyToLong(m["majLe"]),
+                fin = anyToDate(m["fin"]),
+                type = (m["type"] as? String) ?: "rdv",
             )
         }
     }
@@ -319,8 +321,15 @@ data class Evenement(
     val rappel: Int = 60,
     val note: String = "",
     val majLe: Long = 0,
+    /** Dernier jour pour un évènement sur plusieurs jours (null = un seul jour). */
+    val fin: LocalDate? = null,
+    /** "rdv" ou "evt" (évènement, sans heure, sur un ou plusieurs jours). */
+    val type: String = "rdv",
 ) {
     val journee get() = heure.isBlank()
+    val estEvt get() = type == "evt"
+    val dernierJour: LocalDate get() = fin?.takeIf { it.isAfter(date) } ?: date
+    fun couvre(d: LocalDate) = !d.isBefore(date) && !d.isAfter(dernierJour)
 
     fun visiblePar(moi: Who) = !prive || auteur == moi.id
     fun concerne(moi: Who) = pour == "deux" || pour == moi.id
@@ -344,6 +353,8 @@ data class Evenement(
         "rappel" to rappel,
         "note" to note.trim(),
         "majLe" to majLe,
+        "fin" to (fin?.toString() ?: ""),
+        "type" to type,
     )
 
     companion object {
@@ -360,13 +371,16 @@ data class Evenement(
                 rappel = anyToInt(m["rappel"]) ?: -1,
                 note = (m["note"] as? String).orEmpty(),
                 majLe = anyToLong(m["majLe"]),
+                fin = anyToDate(m["fin"]),
+                type = (m["type"] as? String) ?: "rdv",
             )
         }
     }
 }
 
 /** Trie : journées entières d'abord, puis par heure. */
-fun trierEvenements(l: List<Evenement>) = l.sortedWith(compareBy({ it.date }, { if (it.journee) "" else it.heure }, { it.titre }))
+fun trierEvenements(l: List<Evenement>) =
+    l.sortedWith(compareBy({ it.date }, { if (it.estEvt) 0 else 1 }, { if (it.journee) "" else it.heure }, { it.titre }))
 
 /** Dimanche de Pâques (algorithme de Meeus). */
 fun paques(annee: Int): LocalDate {

@@ -125,6 +125,11 @@ fun App(repo: Repo) {
                 },
                 onReglages = { screen = Screen.Reglages },
                 onNewAnniv = { screen = Screen.AnnivEdit(Anniversaire(), true, Screen.Month) },
+                onNewEvt = {
+                    val today = LocalDate.now()
+                    val d = if (YearMonth.from(today) == mois) today else mois.atDay(1)
+                    screen = Screen.Event(nouveau(d).copy(type = "evt", rappel = -1), true, Screen.Month)
+                },
                 selection = selection,
                 onSelection = { selection = it },
                 onValider = { sel ->

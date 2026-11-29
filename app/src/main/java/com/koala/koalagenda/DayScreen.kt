@@ -90,7 +90,7 @@ fun DayScreen(
             val annivs = anniversairesDu(state.anniversaires, date)
             if (annivs.isNotEmpty()) Section("Anniversaires")
             annivs.forEach { a -> LigneAnniversaire(a, date, montrerDate = false) { sauver(repo, jt, jc, init); onAnniv(a) } }
-            val evts = state.evenements.filter { it.date == date && it.visiblePar(moi) }
+            val evts = state.evenements.filter { it.couvre(date) && it.visiblePar(moi) }
             if (evts.isNotEmpty()) Section("Rdv")
             evts.forEach { e -> LigneEvenement(e, showDate = false) { sauver(repo, jt, jc, init); onEvent(e) } }
             Spacer(Modifier.height(10.dp))

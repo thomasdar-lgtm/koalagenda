@@ -42,9 +42,11 @@ private fun Champ(label: String, valeur: String, modifier: Modifier, onClick: ()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DateChamp(label: String, date: LocalDate, modifier: Modifier = Modifier.fillMaxWidth(), onChange: (LocalDate) -> Unit) {
+fun DateChamp(label: String, date: LocalDate, modifier: Modifier = Modifier.fillMaxWidth(), court: Boolean = false, onChange: (LocalDate) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Champ(label, fmtJour(date) + " " + date.year, modifier) { open = true }
+    val texte = if (court) "${JOURS_LONGS[date.dayOfWeek.value - 1].take(3)}. ${date.dayOfMonth} ${MOIS[date.monthValue - 1].take(4)}. ${date.year}"
+    else fmtJour(date) + " " + date.year
+    Champ(label, texte, modifier) { open = true }
     if (open) {
         val st = rememberDatePickerState(
             initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),

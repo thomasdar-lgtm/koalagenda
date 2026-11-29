@@ -80,7 +80,7 @@ object WidgetStore {
         })
         o.put("evenements", JSONArray().apply {
             s.evenements
-                .filter { (moi == null || it.visiblePar(moi)) && !it.date.isBefore(lundi(today)) }
+                .filter { (moi == null || it.visiblePar(moi)) && !it.dernierJour.isBefore(lundi(today)) }
                 .sortedWith(compareBy({ it.date }, { it.heure }))
                 .take(20)
                 .forEach { put(JSONObject(it.toMap()).put("id", it.id)) }
@@ -205,7 +205,7 @@ private fun Contenu(data: WidgetData?) {
         }
         Spacer(GlanceModifier.height(8.dp))
         val prochains = (
-            data.evenements.filter { !it.date.isBefore(today) } +
+            data.evenements.filter { !it.dernierJour.isBefore(today) } +
                 data.anniversaires.map { a ->
                     Evenement(id = "a" + a.id, titre = "🎂 ${a.nom}", date = a.prochain(today), pour = "anniv", rappel = -1)
                 }
@@ -216,8 +216,9 @@ private fun Contenu(data: WidgetData?) {
         prochains.forEach { e ->
             val coul = Who.of(e.pour)?.let { Color(data.couleurs[it] ?: COULEURS_DEFAUT.getValue(it)) }
                 ?: if (e.pour == "anniv") CouleurAnniv else Yellow
+            val coulFinale = if (e.estEvt) CouleurEvt else coul
             Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(GlanceModifier.width(4.dp).height(14.dp).cornerRadius(2.dp).background(coul)) {}
+                Box(GlanceModifier.width(4.dp).height(14.dp).cornerRadius(2.dp).background(coulFinale)) {}
                 Spacer(GlanceModifier.width(6.dp))
                 Text(
                     buildString {

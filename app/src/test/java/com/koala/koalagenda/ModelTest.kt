@@ -147,6 +147,18 @@ class ModelTest {
         assertEquals(a, Anniversaire.fromMap("1", a.toMap()))
     }
 
+    @Test fun evenementSurPlusieursJours() {
+        val e = Evenement("v", "Vacances", d("2026-12-21"), fin = d("2026-12-27"), type = "evt", rappel = -1)
+        assertTrue(e.couvre(d("2026-12-21")) && e.couvre(d("2026-12-24")) && e.couvre(d("2026-12-27")))
+        assertTrue(!e.couvre(d("2026-12-20")) && !e.couvre(d("2026-12-28")))
+        assertEquals(e, Evenement.fromMap("v", e.toMap()))
+        val un = Evenement("u", "Fête", d("2026-12-05"), type = "evt")
+        assertTrue(un.couvre(d("2026-12-05")) && !un.couvre(d("2026-12-06")))
+        // Anciens rdv sans les nouveaux champs
+        val ancien = mapOf<String, Any?>("titre" to "x", "date" to "2026-12-01")
+        assertEquals("rdv", Evenement.fromMap("x", ancien)!!.type)
+    }
+
     @Test fun rappel() {
         val e = Evenement(date = d("2026-12-02"), heure = "14:30", rappel = 60)
         val attendu = d("2026-12-02").atTime(13, 30).toInstant(ZoneOffset.UTC).toEpochMilli()
