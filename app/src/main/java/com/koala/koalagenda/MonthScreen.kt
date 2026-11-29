@@ -58,6 +58,7 @@ import java.time.temporal.ChronoUnit
 val FondEnfants: Color get() = Theme.enfants
 val CouleurFerie: Color get() = Theme.ferie
 val CouleurEvt = Color(0xFFF08A6A)
+val CouleurCouple = Color(0xFFFF5C8A)
 
 /** Texte sans marge interne : centré pour de vrai dans les petites cases. */
 val Serre = androidx.compose.ui.text.TextStyle(
@@ -289,7 +290,8 @@ private fun Case(
                 Who.entries.forEach { w -> Emplacement(state.vu(w, d), whoColor(w), slot) }
             }
             // Rdv et évènements, une ligne chacun
-            val barres = anniversairesDu(state.anniversaires, d).map { "🎂 ${it.nom}" to CouleurAnniv } +
+            val barres = listOfNotNull(moisEnsemble(state.couple, d)?.let { "❤️ ${texteEnsemble(it)}" to CouleurCouple }) +
+                anniversairesDu(state.anniversaires, d).map { "🎂 ${it.nom}" to CouleurAnniv } +
                 evts.map { e -> e.titre.ifBlank { "Rdv" } to pourColor(e.pour) }
             if (lignes > 0 && barres.isNotEmpty()) {
                 Spacer(Modifier.height(gap))

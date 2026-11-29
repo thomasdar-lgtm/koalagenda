@@ -446,3 +446,24 @@ data class Anniversaire(
 }
 
 fun anniversairesDu(l: List<Anniversaire>, d: LocalDate): List<Anniversaire> = l.filter { it.dateEn(d.year) == d }
+
+/** Mois-anniversaire du couple : le même jour chaque mois depuis [debut]. Null si ce n'est pas le jour. */
+fun moisEnsemble(debut: LocalDate?, d: LocalDate): Int? {
+    if (debut == null || !d.isAfter(debut)) return null
+    val ym = java.time.YearMonth.from(d)
+    if (d.dayOfMonth != minOf(debut.dayOfMonth, ym.lengthOfMonth())) return null
+    val n = ChronoUnit.MONTHS.between(java.time.YearMonth.from(debut), ym).toInt()
+    return if (n > 0) n else null
+}
+
+fun texteEnsemble(n: Int): String = when {
+    n % 12 == 0 -> "${n / 12} an${if (n / 12 > 1) "s" else ""}"
+    else -> "$n mois"
+}
+
+/** Prochain mois-anniversaire à partir de [d] (inclus). */
+fun prochainMoisEnsemble(debut: LocalDate, d: LocalDate): LocalDate {
+    var x = d
+    repeat(32) { if (moisEnsemble(debut, x) != null) return x; x = x.plusDays(1) }
+    return x
+}

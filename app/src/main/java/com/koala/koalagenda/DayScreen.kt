@@ -87,6 +87,18 @@ fun DayScreen(
                 Spacer(Modifier.height(8.dp))
             }
 
+            moisEnsemble(state.couple, date)?.let { n ->
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(14.dp))
+                        .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(CouleurCouple.copy(alpha = 0.45f), Navy2)))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("❤️", fontSize = 20.sp)
+                    Spacer(Modifier.width(10.dp))
+                    Text("${texteEnsemble(n)} ensemble", color = Encre, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                }
+            }
             val annivs = anniversairesDu(state.anniversaires, date)
             if (annivs.isNotEmpty()) Section("Anniversaires")
             annivs.forEach { a -> LigneAnniversaire(a, date, montrerDate = false) { sauver(repo, jt, jc, init); onAnniv(a) } }

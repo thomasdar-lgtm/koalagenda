@@ -29,6 +29,7 @@ data class AgendaState(
     val couleurs: Map<Who, Long> = COULEURS_DEFAUT,
     val enfants: Enfants = Enfants(),
     val anniversaires: List<Anniversaire> = emptyList(),
+    val couple: java.time.LocalDate? = null,
     val pending: Boolean = false,
     val error: String? = null,
 ) {
@@ -99,7 +100,7 @@ class Repo private constructor(private val ctx: Context) {
         charge += nom
         val s = f(_state.value)
         _state.value = s.copy(
-            loaded = charge.size >= 6,
+            loaded = charge.size >= 7,
             pending = pend.values.any { it },
             error = err,
         )
@@ -132,17 +133,18 @@ class Repo private constructor(private val ctx: Context) {
             if (snap == null) return@addSnapshotListener
             val l = snap.documents.mapNotNull { Evenement.fromMap(it.id, it.data ?: emptyMap()) }
             maj("e", snap.metadata.hasPendingWrites(), null) { it.copy(evenements = trierEvenements(l)) }
-            moi?.let { Rappels.planifier(ctx, l, _state.value.anniversaires, it) }
+            moi?.let { Rappels.planifier(ctx, l, _state.value.anniversaires, _state.value.couple, it) }
         }
         listenCouleurs()
         listenEnfants()
+        listenCouple()
         regs += db.collection("anniversaires").addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
             if (err != null) { maj("a", false, err.message) { it }; return@addSnapshotListener }
             if (snap == null) return@addSnapshotListener
             val l = snap.documents.mapNotNull { Anniversaire.fromMap(it.id, it.data ?: emptyMap()) }
                 .sortedWith(compareBy({ it.mois }, { it.jour }, { it.nom }))
             maj("a", snap.metadata.hasPendingWrites(), null) { it.copy(anniversaires = l) }
-            moi?.let { Rappels.planifier(ctx, _state.value.evenements, l, it) }
+            moi?.let { Rappels.planifier(ctx, _state.value.evenements, l, _state.value.couple, it) }
         }
     }
 
@@ -172,6 +174,26 @@ class Repo private constructor(private val ctx: Context) {
         }
     }
 
+    private fun listenCouple() {
+        regs += db.collection("reglages").document("couple").addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
+            if (err != null) { maj("cp", false, err.message) { it }; return@addSnapshotListener }
+            if (snap == null) return@addSnapshotListener
+            // Date donnée au départ : 17 mois le 27/11/2026 → 27/06/2025
+            if (!snap.metadata.isFromCache && !snap.exists()) {
+                db.collection("reglages").document("couple").set(mapOf("debut" to "2025-06-27", "actif" to true))
+            }
+            val actif = snap.getBoolean("actif") != false
+            val debut = if (!actif) null else (snap.getString("debut") ?: "2025-06-27")
+                .let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+            maj("cp", snap.metadata.hasPendingWrites(), null) { it.copy(couple = debut) }
+            moi?.let { Rappels.planifier(ctx, _state.value.evenements, _state.value.anniversaires, debut, it) }
+        }
+    }
+
+    fun saveCouple(debut: java.time.LocalDate, actif: Boolean) {
+        db.collection("reglages").document("couple").set(mapOf("debut" to debut.toString(), "actif" to actif))
+    }
+
     fun saveEnfants(e: Enfants) {
         db.collection("reglages").document("enfants").set(e.toMap())
     }
@@ -183,7 +205,7 @@ class Repo private constructor(private val ctx: Context) {
 
     fun replanifierRappels() {
         val m = moi ?: return
-        Rappels.planifier(ctx, _state.value.evenements, _state.value.anniversaires, m)
+        Rappels.planifier(ctx, _state.value.evenements, _state.value.anniversaires, _state.value.couple, m)
     }
 
     fun saveRoulement(w: Who, r: Roulement) {

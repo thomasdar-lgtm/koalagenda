@@ -68,7 +68,7 @@ object Rappels {
         }
     }
 
-    fun planifier(ctx: Context, evenements: List<Evenement>, anniversaires: List<Anniversaire>, moi: Who) {
+    fun planifier(ctx: Context, evenements: List<Evenement>, anniversaires: List<Anniversaire>, couple: java.time.LocalDate?, moi: Who) {
         val am = ctx.getSystemService(AlarmManager::class.java) ?: return
         val now = System.currentTimeMillis()
         val nouveaux = evenements
@@ -81,7 +81,13 @@ object Rappels {
                     if (!e.journee) append(" à ${e.heure.replace(":", "h")}")
                 }
                 Item("${e.id}_${e.majLe}", at, e.titre.ifBlank { "Rdv" }, quand)
-            } + anniversaires.mapNotNull { a ->
+            } + listOfNotNull(couple?.let { debut ->
+                val jour = prochainMoisEnsemble(debut, java.time.LocalDate.now())
+                val n = moisEnsemble(debut, jour)
+                val at = jour.atTime(8, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                if (n == null || at <= now) null
+                else Item("couple_$jour", at, "❤️ ${texteEnsemble(n)} ensemble", "Joyeux anniversaire à vous deux !")
+            }) + anniversaires.mapNotNull { a ->
                 // Le jour même à 8h
                 val jour = a.prochain(java.time.LocalDate.now())
                 val at = jour.atTime(8, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()

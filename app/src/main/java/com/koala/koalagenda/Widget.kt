@@ -49,6 +49,7 @@ data class WidgetData(
     val couleurs: Map<Who, Long>,
     val enfants: Enfants,
     val anniversaires: List<Anniversaire> = emptyList(),
+    val couple: LocalDate? = null,
 )
 
 object WidgetStore {
@@ -85,6 +86,7 @@ object WidgetStore {
                 .take(20)
                 .forEach { put(JSONObject(it.toMap()).put("id", it.id)) }
         })
+        o.put("couple", s.couple?.toString() ?: "")
         o.put("anniversaires", JSONArray().apply {
             s.anniversaires.forEach { put(JSONObject(it.toMap()).put("id", it.id)) }
         })
@@ -118,6 +120,7 @@ object WidgetStore {
             anniversaires = o.optJSONArray("anniversaires")?.let { a ->
                 (0 until a.length()).mapNotNull { i -> val m = map(a.get(i)); Anniversaire.fromMap((m["id"] as? String).orEmpty(), m) }
             } ?: emptyList(),
+            couple = o.optString("couple").takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
         )
     }.getOrNull()
 }
@@ -206,6 +209,10 @@ private fun Contenu(data: WidgetData?) {
         Spacer(GlanceModifier.height(8.dp))
         val prochains = (
             data.evenements.filter { !it.dernierJour.isBefore(today) } +
+                listOfNotNull(data.couple?.let { debut ->
+                    val j = prochainMoisEnsemble(debut, today)
+                    moisEnsemble(debut, j)?.let { n -> Evenement(id = "couple", titre = "❤️ ${texteEnsemble(n)}", date = j, pour = "couple", rappel = -1) }
+                }) +
                 data.anniversaires.map { a ->
                     Evenement(id = "a" + a.id, titre = "🎂 ${a.nom}", date = a.prochain(today), pour = "anniv", rappel = -1)
                 }
@@ -215,7 +222,7 @@ private fun Contenu(data: WidgetData?) {
         }
         prochains.forEach { e ->
             val coul = Who.of(e.pour)?.let { Color(data.couleurs[it] ?: COULEURS_DEFAUT.getValue(it)) }
-                ?: if (e.pour == "anniv") CouleurAnniv else Yellow
+                ?: if (e.pour == "anniv") CouleurAnniv else if (e.pour == "couple") CouleurCouple else Yellow
             val coulFinale = if (e.estEvt) CouleurEvt else coul
             Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(GlanceModifier.width(4.dp).height(14.dp).cornerRadius(2.dp).background(coulFinale)) {}

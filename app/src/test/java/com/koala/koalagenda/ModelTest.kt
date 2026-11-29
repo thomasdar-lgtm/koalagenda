@@ -159,6 +159,20 @@ class ModelTest {
         assertEquals("rdv", Evenement.fromMap("x", ancien)!!.type)
     }
 
+    @Test fun moisEnsembleCouple() {
+        val debut = d("2025-06-27")
+        assertEquals(17, moisEnsemble(debut, d("2026-11-27")))
+        assertEquals(12, moisEnsemble(debut, d("2026-06-27")))
+        assertEquals("1 an", texteEnsemble(12))
+        assertEquals("17 mois", texteEnsemble(17))
+        assertEquals("2 ans", texteEnsemble(24))
+        assertEquals(null, moisEnsemble(debut, d("2026-11-26")))
+        assertEquals(null, moisEnsemble(debut, debut))
+        assertEquals(d("2026-12-27"), prochainMoisEnsemble(debut, d("2026-11-29")))
+        // Début un 31 : le 28 février compte
+        assertEquals(2, moisEnsemble(d("2026-12-31"), d("2027-02-28")))
+    }
+
     @Test fun rappel() {
         val e = Evenement(date = d("2026-12-02"), heure = "14:30", rappel = 60)
         val attendu = d("2026-12-02").atTime(13, 30).toInstant(ZoneOffset.UTC).toEpochMilli()
