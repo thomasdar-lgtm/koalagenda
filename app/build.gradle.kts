@@ -12,8 +12,8 @@ android {
         applicationId = "com.koala.koalagenda"
         minSdk = 26
         targetSdk = 35
-        versionCode = 24
-        versionName = "1.14.2"
+        versionCode = 25
+        versionName = "1.14.3"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 

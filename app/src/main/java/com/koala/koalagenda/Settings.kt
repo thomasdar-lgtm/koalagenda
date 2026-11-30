@@ -296,13 +296,13 @@ fun ReglagesScreen(
             Spacer(Modifier.height(14.dp))
             // Grille 2 × 2
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TuileReglage("🔄", "Roulements", Color(0xFF4CC38A), Modifier.weight(1f), onRoulements)
-                TuileReglage("📊", "Compteurs", Color(0xFF5AA9FF), Modifier.weight(1f), onCompteurs)
+                TuileReglage(R.drawable.reg_roulements, "Roulements", Color(0xFF4CC38A), Modifier.weight(1f), onRoulements)
+                TuileReglage(R.drawable.reg_compteurs, "Compteurs", Color(0xFF5AA9FF), Modifier.weight(1f), onCompteurs)
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TuileReglage("🎂", "Anniversaires", Color(0xFF9A58B0), Modifier.weight(1f), onAnniversaires)
-                TuileReglage("🎨", "Apparence", Color(0xFFFF9F43), Modifier.weight(1f), onApparence)
+                TuileReglage(R.drawable.reg_anniv, "Anniversaires", Color(0xFF9A58B0), Modifier.weight(1f), onAnniversaires)
+                TuileReglage(R.drawable.reg_apparence, "Apparence", Color(0xFFFF9F43), Modifier.weight(1f), onApparence)
             }
             Spacer(Modifier.height(18.dp))
             // Ce téléphone
@@ -325,19 +325,19 @@ fun ReglagesScreen(
 }
 
 @Composable
-private fun TuileReglage(icone: String, titre: String, couleur: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun TuileReglage(icone: Int, titre: String, couleur: Color, modifier: Modifier, onClick: () -> Unit) {
     val forme = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
     Column(
-        modifier.height(108.dp).clip(forme)
+        modifier.height(118.dp).clip(forme)
             .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(couleur.copy(alpha = 0.25f), Navy2)))
             .border(1.dp, couleur.copy(alpha = 0.35f), forme)
             .clickable { onClick() }.padding(14.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Box(
-            Modifier.size(40.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(couleur),
-            contentAlignment = Alignment.Center,
-        ) { Text(icone, fontSize = 20.sp) }
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(icone), null,
+            Modifier.size(48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(13.dp)),
+        )
         Text(titre, color = Encre, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }
