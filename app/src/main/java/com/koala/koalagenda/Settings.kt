@@ -254,8 +254,7 @@ fun ReglagesScreen(
     onAnniversaires: () -> Unit,
     enfants: Enfants,
     onEnfants: (Enfants) -> Unit,
-    couple: LocalDate?,
-    onCouple: (LocalDate, Boolean) -> Unit,
+
     onBack: () -> Unit,
 ) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -286,20 +285,6 @@ fun ReglagesScreen(
             Section("Planning")
             LienReglage("Roulements", onRoulements)
             LienReglage("Compteurs", onCompteurs)
-            Section("Nous deux")
-            Carte {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Mois-anniversaire", color = Encre, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                    androidx.compose.material3.Switch(
-                        checked = couple != null,
-                        onCheckedChange = { onCouple(couple ?: LocalDate.of(2025, 6, 27), it) },
-                    )
-                }
-                if (couple != null) {
-                    Spacer(Modifier.height(10.dp))
-                    DateChamp("Depuis le", couple) { onCouple(it, true) }
-                }
-            }
             Section("Enfants")
             Carte {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -315,9 +300,10 @@ fun ReglagesScreen(
                     }
                 }
             }
+            Section("Anniversaires")
+            LienReglage("Tous les anniversaires", onAnniversaires)
             Section("Personnalisation")
             LienReglage("Apparence", onApparence)
-            LienReglage("Anniversaires", onAnniversaires)
             Section("Ce téléphone")
             LienReglage("Je suis ${moi.label} · changer", onChangeMoi)
             LienReglage("Se déconnecter", onSignOut)

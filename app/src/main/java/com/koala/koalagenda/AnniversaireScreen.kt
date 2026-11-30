@@ -69,16 +69,38 @@ fun LigneAnniversaire(a: Anniversaire, date: LocalDate, montrerDate: Boolean, on
 fun AnniversairesScreen(state: AgendaState, onEdit: (Anniversaire) -> Unit, onNew: () -> Unit, onBack: () -> Unit) {
     BackHandler { onBack() }
     val today = LocalDate.now()
-    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+    var recherche by remember { mutableStateOf("") }
+    var alpha by remember { mutableStateOf(false) }
+    val filtres = state.anniversaires
+        .filter { recherche.isBlank() || it.nom.contains(recherche.trim(), ignoreCase = true) }
+        .let { l -> if (alpha) l.sortedBy { it.nom.lowercase() } else l.sortedBy { it.prochain(today) } }
+    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         TopBar("Anniversaires", onBack)
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            OutlinedTextField(
+                recherche, { recherche = it }, placeholder = { Text("Rechercher un nom") },
+                singleLine = true, modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Choix("Prochains", !alpha, CouleurAnniv) { alpha = false }
+                Choix("A → Z", alpha, CouleurAnniv) { alpha = true }
+                Spacer(Modifier.weight(1f))
+                Text("${filtres.size}", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(6.dp))
+        }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            state.anniversaires.sortedBy { it.prochain(today) }.forEach { a ->
-                LigneAnniversaire(a, a.prochain(today), montrerDate = true) { onEdit(a) }
-            }
+            filtres.forEach { a -> LigneAnniversaire(a, a.prochain(today), montrerDate = true) { onEdit(a) } }
+            if (filtres.isEmpty()) Text(
+                if (recherche.isBlank()) "Aucun anniversaire" else "Aucun résultat", color = Muted, fontSize = 14.sp,
+                modifier = Modifier.padding(vertical = 16.dp),
+            )
             Spacer(Modifier.height(12.dp))
-            Button(onClick = onNew, modifier = Modifier.fillMaxWidth().height(50.dp)) {
-                Text("+ Anniversaire", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            }
+            Button(
+                onClick = onNew, modifier = Modifier.fillMaxWidth().height(50.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF9A58B0), contentColor = Color.White),
+            ) { Text("+ Anniversaire", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
             Spacer(Modifier.height(24.dp))
         }
     }

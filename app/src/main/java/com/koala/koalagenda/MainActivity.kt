@@ -159,8 +159,7 @@ fun App(repo: Repo) {
                 onAnniversaires = { screen = Screen.Anniversaires },
                 enfants = state.enfants,
                 onEnfants = { repo.saveEnfants(it) },
-                couple = state.couple,
-                onCouple = { d, actif -> repo.saveCouple(d, actif) },
+
                 onBack = { screen = Screen.Month },
             )
 
