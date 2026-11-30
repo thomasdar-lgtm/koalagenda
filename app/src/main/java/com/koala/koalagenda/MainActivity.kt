@@ -172,6 +172,7 @@ fun App(repo: Repo) {
                 state,
                 onEdit = { screen = Screen.AnnivEdit(it, false, Screen.Anniversaires) },
                 onNew = { screen = Screen.AnnivEdit(Anniversaire(), true, Screen.Anniversaires) },
+                onCouple = { repo.saveCouple(it, true) },
                 onBack = { screen = Screen.Reglages },
             )
 

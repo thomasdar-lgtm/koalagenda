@@ -66,7 +66,13 @@ fun LigneAnniversaire(a: Anniversaire, date: LocalDate, montrerDate: Boolean, on
 }
 
 @Composable
-fun AnniversairesScreen(state: AgendaState, onEdit: (Anniversaire) -> Unit, onNew: () -> Unit, onBack: () -> Unit) {
+fun AnniversairesScreen(
+    state: AgendaState,
+    onEdit: (Anniversaire) -> Unit,
+    onNew: () -> Unit,
+    onCouple: (LocalDate) -> Unit,
+    onBack: () -> Unit,
+) {
     BackHandler { onBack() }
     val today = LocalDate.now()
     var recherche by remember { mutableStateOf("") }
@@ -77,6 +83,8 @@ fun AnniversairesScreen(state: AgendaState, onEdit: (Anniversaire) -> Unit, onNe
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         TopBar("Anniversaires", onBack)
         Column(Modifier.padding(horizontal = 16.dp)) {
+            DateChamp("❤️ Ensemble depuis le", state.couple ?: LocalDate.of(2025, 6, 27), court = true) { onCouple(it) }
+            Spacer(Modifier.height(10.dp))
             OutlinedTextField(
                 recherche, { recherche = it }, placeholder = { Text("Rechercher un nom") },
                 singleLine = true, modifier = Modifier.fillMaxWidth(),
