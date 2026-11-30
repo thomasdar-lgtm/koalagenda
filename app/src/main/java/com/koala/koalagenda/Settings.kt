@@ -265,11 +265,22 @@ fun ReglagesScreen(
         TopBar("Réglages", onBack)
         UpdateBanner(upd)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            Section("Application")
-            Carte {
-                Ligne("Version", BuildConfig.VERSION_NAME, Encre)
-                Spacer(Modifier.height(10.dp))
-                Button(
+            // Version + mise à jour sur une ligne
+            Row(
+                Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(Navy2)
+                    .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(R.drawable.logo), null,
+                    Modifier.size(36.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)),
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Koalagenda", color = Encre, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                    Text("Version ${BuildConfig.VERSION_NAME}", color = Muted, fontSize = 12.sp)
+                }
+                androidx.compose.material3.TextButton(
                     onClick = {
                         cherche = true
                         scope.launch {
@@ -279,36 +290,55 @@ fun ReglagesScreen(
                             cherche = false
                         }
                     },
-                    enabled = !cherche, modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (cherche) "Recherche…" else "Rechercher une mise à jour", fontWeight = FontWeight.Bold) }
+                    enabled = !cherche,
+                ) { Text(if (cherche) "…" else "Mise à jour", color = Yellow, fontWeight = FontWeight.Bold) }
             }
-            Section("Planning")
-            LienReglage("Roulements", onRoulements)
-            LienReglage("Compteurs", onCompteurs)
-            Section("Enfants")
-            Carte {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Une semaine sur deux", color = Encre, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                    androidx.compose.material3.Switch(checked = enfants.actif, onCheckedChange = { onEnfants(enfants.copy(actif = it)) })
-                }
-                if (enfants.actif) {
-                    Spacer(Modifier.height(10.dp))
-                    val ici = enfants.presents(LocalDate.now())
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Choix("Cette semaine : avec", ici, Color(0xFF2ED3C6)) { onEnfants(enfants.avec(LocalDate.now(), true)) }
-                        Choix("sans", !ici, Muted) { onEnfants(enfants.avec(LocalDate.now(), false)) }
-                    }
-                }
+            Spacer(Modifier.height(14.dp))
+            // Grille 2 × 2
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TuileReglage("🔄", "Roulements", Color(0xFF4CC38A), Modifier.weight(1f), onRoulements)
+                TuileReglage("📊", "Compteurs", Color(0xFF5AA9FF), Modifier.weight(1f), onCompteurs)
             }
-            Section("Anniversaires")
-            LienReglage("Tous les anniversaires", onAnniversaires)
-            Section("Personnalisation")
-            LienReglage("Apparence", onApparence)
-            Section("Ce téléphone")
-            LienReglage("Je suis ${moi.label} · changer", onChangeMoi)
-            LienReglage("Se déconnecter", onSignOut)
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TuileReglage("🎂", "Anniversaires", Color(0xFF9A58B0), Modifier.weight(1f), onAnniversaires)
+                TuileReglage("🎨", "Apparence", Color(0xFFFF9F43), Modifier.weight(1f), onApparence)
+            }
+            Spacer(Modifier.height(18.dp))
+            // Ce téléphone
+            Row(
+                Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(Navy2)
+                    .clickable { onChangeMoi() }.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Avatar(moi, 30)
+                Spacer(Modifier.width(12.dp))
+                Text(moi.label, color = Encre, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text("Changer", color = Muted, fontSize = 13.sp)
+            }
+            androidx.compose.material3.TextButton(onClick = onSignOut, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp)) {
+                Text("Se déconnecter", color = Red)
+            }
+            Spacer(Modifier.height(16.dp))
         }
+    }
+}
+
+@Composable
+private fun TuileReglage(icone: String, titre: String, couleur: Color, modifier: Modifier, onClick: () -> Unit) {
+    val forme = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+    Column(
+        modifier.height(108.dp).clip(forme)
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(couleur.copy(alpha = 0.25f), Navy2)))
+            .border(1.dp, couleur.copy(alpha = 0.35f), forme)
+            .clickable { onClick() }.padding(14.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(couleur),
+            contentAlignment = Alignment.Center,
+        ) { Text(icone, fontSize = 20.sp) }
+        Text(titre, color = Encre, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }
 
