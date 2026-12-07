@@ -267,7 +267,7 @@ private fun Case(
             .then(
                 when {
                     choisi == true -> Modifier.border(2.5.dp, Yellow, RoundedCornerShape(10.dp))
-                    aujourdhui -> Modifier.border(2.5.dp, Theme.aujourdhui, RoundedCornerShape(10.dp))
+                    aujourdhui -> Modifier.border(1.dp, Theme.aujourdhui, RoundedCornerShape(10.dp))
                     else -> Modifier
                 }
             )
