@@ -70,7 +70,7 @@ val Serre = androidx.compose.ui.text.TextStyle(
 )
 
 /** Saisie sur plusieurs jours (Ordo ou congés), sur un ou plusieurs mois. */
-data class Selection(val ordo: Boolean, val etat: Etat, val avant: Set<LocalDate>, val jours: Set<LocalDate>, val echange: Boolean = false)
+data class Selection(val ordo: Boolean, val etat: Etat, val avant: Set<LocalDate>, val jours: Set<LocalDate>, val echange: Boolean = false, val who: Who = Who.THOMAS)
 
 @Composable
 fun MonthScreen(
@@ -132,9 +132,9 @@ fun MonthScreen(
                         when (choix) {
                             0 -> onNewEvent()
                             1 -> onNewAnniv()
-                            2 -> joursOrdo(state.jours, moi).let { onSelection(Selection(true, Etat.TRAVAIL, it, it)) }
-                            3 -> joursEtat(state.jours, moi, Etat.CONGE).let { onSelection(Selection(false, Etat.CONGE, it, it)) }
-                            4 -> onSelection(Selection(false, Etat.REPOS, emptySet(), emptySet(), echange = true))
+                            2 -> joursOrdo(state.jours, moi).let { onSelection(Selection(true, Etat.TRAVAIL, it, it, who = moi)) }
+                            3 -> joursEtat(state.jours, moi, Etat.CONGE).let { onSelection(Selection(false, Etat.CONGE, it, it, who = moi)) }
+                            4 -> onSelection(Selection(false, Etat.REPOS, emptySet(), emptySet(), echange = true, who = moi))
                             5 -> onNewEvt()
                         }
                     },
@@ -352,22 +352,46 @@ private fun BarreSelection(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(Navy3)
         .padding(horizontal = 16.dp, vertical = 12.dp),
 ) {
+    // Pour qui (congés et échange de repos)
+    if (!sel.ordo) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Who.entries.forEach { w ->
+                Choix(w.label, sel.who == w, whoColor(w)) {
+                    if (w != sel.who) {
+                        val a = if (sel.echange) emptySet() else joursEtat(state.jours, w, sel.etat)
+                        onSelection(sel.copy(who = w, avant = a, jours = a))
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+    }
     if (!sel.ordo && !sel.echange) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(Etat.CONGE, Etat.RECUP, Etat.FRAC).forEach { e ->
-                Choix(e.label, sel.etat == e, whoColor(moi)) {
-                    val a = joursEtat(state.jours, moi, e)
-                    onSelection(Selection(false, e, a, a))
+                Choix(e.label, sel.etat == e, whoColor(sel.who)) {
+                    val a = joursEtat(state.jours, sel.who, e)
+                    onSelection(sel.copy(etat = e, avant = a, jours = a))
                 }
             }
         }
         Spacer(Modifier.height(10.dp))
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            if (sel.echange) "Échange · ${sel.jours.size}/2" else "${if (sel.ordo) "Ordo" else sel.etat.label} · ${sel.jours.size} j",
-            color = Encre, fontWeight = FontWeight.Black, fontSize = 17.sp, modifier = Modifier.weight(1f),
-        )
+        val court = { d: LocalDate -> "${JOURS_LONGS[d.dayOfWeek.value - 1].take(3)}. ${d.dayOfMonth}" }
+        val texte = when {
+            sel.echange -> {
+                val l = sel.jours.sorted()
+                when (l.size) {
+                    0 -> "Touche le repos"
+                    1 -> "${court(l[0])} ⇄ …"
+                    else -> "${court(l[0])} ⇄ ${court(l[1])}"
+                }
+            }
+            sel.ordo -> "Ordo · ${sel.jours.size} j"
+            else -> "${sel.etat.label} · ${sel.jours.size} j"
+        }
+        Text(texte, color = Encre, fontWeight = FontWeight.Black, fontSize = 17.sp, modifier = Modifier.weight(1f))
         androidx.compose.material3.TextButton(onClick = { onSelection(null) }) { Text("Annuler", color = Muted) }
         androidx.compose.material3.Button(onClick = { onValider(sel) }, enabled = !sel.echange || sel.jours.size == 2) { Text("Valider", fontWeight = FontWeight.Bold) }
     }
