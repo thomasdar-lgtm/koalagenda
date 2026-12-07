@@ -65,11 +65,13 @@ object Theme {
     var enfants by androidx.compose.runtime.mutableStateOf(Color(DEFAUT.getValue("enfants")))
     var ferie by androidx.compose.runtime.mutableStateOf(Color(DEFAUT.getValue("ferie")))
     var remplacement by androidx.compose.runtime.mutableStateOf(Color(DEFAUT.getValue("remplacement")))
+    var aujourdhui by androidx.compose.runtime.mutableStateOf(Color(DEFAUT.getValue("aujourdhui")))
 
     val DEFAUT: Map<String, Long>
         get() = mapOf(
             "fond" to 0xFF00071A, "cases" to 0xFF0D1733, "accent" to 0xFFFFCC00,
             "enfants" to 0xFF123B45, "ferie" to 0xFFFF9F43, "remplacement" to 0xFF3D8BFF,
+            "aujourdhui" to 0xFFFFCC00,
         )
 
     val PRESETS: List<Pair<String, Map<String, Long>>>
@@ -128,19 +130,20 @@ object Theme {
             Triple("accent", "Accent", listOf(0xFFFFCC00, 0xFFFF9F43, 0xFFFF6B6B, 0xFFFF7EB6, 0xFFB57BFF, 0xFF5AA9FF, 0xFF2ED3C6, 0xFFC6E06B)),
             Triple("enfants", "Semaine enfants", listOf(0xFF4C566A, 0xFF3E6A6E, 0xFF3C5A50, 0xFF2E5E5A, 0xFFC4B48F, 0xFF98B2B0, 0xFFC6DDE0, 0xFFD3DEC6, 0xFFECE0C2, 0xFFD3DEEA, 0xFF123B45, 0xFF1E4D2B, 0xFF4A2350, 0xFF3A3A12, 0xFF14385E, 0xFF4D2A14, 0xFF0F4F4F, 0xFF3D1F1F)),
             Triple("ferie", "Férié", listOf(0xFFFF9F43, 0xFFFF6B6B, 0xFFFFCC00, 0xFFB57BFF, 0xFF2ED3C6, 0xFFFF7EB6, 0xFFC6E06B, 0xFF5AA9FF)),
+            Triple("aujourdhui", "Aujourd'hui", listOf(0xFFFFCC00, 0xFFFFFFFF, 0xFFFF6B6B, 0xFFFF7EB6, 0xFFB57BFF, 0xFF5AA9FF, 0xFF2ED3C6, 0xFF4CC38A)),
             Triple("remplacement", "Ordo", listOf(0xFF3D8BFF, 0xFF2ED3C6, 0xFFB57BFF, 0xFFFF9F43, 0xFFFF6B6B, 0xFFC6E06B, 0xFFFF7EB6, 0xFFE0E6F5)),
         )
 
     fun valeur(cle: String): Long = when (cle) {
         "fond" -> fond; "cases" -> cases; "accent" -> accent
-        "enfants" -> enfants; "ferie" -> ferie; else -> remplacement
+        "enfants" -> enfants; "ferie" -> ferie; "aujourdhui" -> aujourdhui; else -> remplacement
     }.toArgb().toLong() and 0xFFFFFFFFL
 
     private fun appliquer(cle: String, v: Long) {
         val c = Color(v)
         when (cle) {
             "fond" -> fond = c; "cases" -> cases = c; "accent" -> accent = c
-            "enfants" -> enfants = c; "ferie" -> ferie = c; "remplacement" -> remplacement = c
+            "enfants" -> enfants = c; "ferie" -> ferie = c; "remplacement" -> remplacement = c; "aujourdhui" -> aujourdhui = c
         }
     }
 

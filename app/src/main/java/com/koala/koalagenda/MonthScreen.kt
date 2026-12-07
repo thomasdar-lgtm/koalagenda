@@ -264,7 +264,13 @@ private fun Case(
     val fond = if (state.enfants.presents(d)) FondEnfants else Navy2
     BoxWithConstraints(
         modifier.alpha(if (dansLeMois || choisi == true) 1f else 0.3f).clip(RoundedCornerShape(10.dp)).background(fond)
-            .then(if (choisi == true) Modifier.border(2.5.dp, Yellow, RoundedCornerShape(10.dp)) else Modifier)
+            .then(
+                when {
+                    choisi == true -> Modifier.border(2.5.dp, Yellow, RoundedCornerShape(10.dp))
+                    aujourdhui -> Modifier.border(2.5.dp, Theme.aujourdhui, RoundedCornerShape(10.dp))
+                    else -> Modifier
+                }
+            )
             .clickable { onClick() }.padding(3.dp),
     ) {
         val gap = 3.dp
@@ -274,14 +280,14 @@ private fun Case(
         val lignes = (place / (barre + 2.dp)).toInt().coerceIn(0, 3)
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                Modifier.size(22.dp).clip(CircleShape).background(if (aujourdhui) Yellow else Color.Transparent)
-                    .then(if (ferie(d) != null && !aujourdhui) Modifier.border(1.5.dp, CouleurFerie, CircleShape) else Modifier),
+                Modifier.size(22.dp).clip(CircleShape)
+                    .then(if (ferie(d) != null) Modifier.border(1.5.dp, CouleurFerie, CircleShape) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     "${d.dayOfMonth}", fontSize = 12.sp, fontWeight = FontWeight.Black, style = Serre,
                     textAlign = TextAlign.Center,
-                    color = when { aujourdhui -> Sombre; ferie(d) != null -> CouleurFerie; else -> Encre },
+                    color = when { ferie(d) != null -> CouleurFerie; else -> Encre },
                 )
             }
             Spacer(Modifier.height(gap))

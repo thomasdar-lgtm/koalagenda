@@ -178,7 +178,7 @@ private fun Contenu(data: WidgetData?) {
                             style = TextStyle(color = cp(if (i >= 5) Yellow else Muted), fontSize = 10.sp, textAlign = TextAlign.Center),
                         )
                         Box(
-                            GlanceModifier.size(22.dp).cornerRadius(11.dp).background(if (d == today) Yellow else fond),
+                            GlanceModifier.size(22.dp).cornerRadius(11.dp).background(if (d == today) Theme.aujourdhui else fond),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
