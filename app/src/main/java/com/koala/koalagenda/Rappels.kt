@@ -68,6 +68,22 @@ object Rappels {
         }
     }
 
+    /** Saint du jour, chaque matin à 7h, sur les 14 prochains jours. */
+    private fun saintsAVenir(now: Long): List<Item> {
+        val zone = java.time.ZoneId.systemDefault()
+        val auj = java.time.LocalDate.now()
+        return (0L..13L).map { auj.plusDays(it) }.mapNotNull { j ->
+            val at = j.atTime(7, 0).atZone(zone).toInstant().toEpochMilli()
+            if (at <= now) null else Item("saint_$j", at, "🕊 Saint du jour", "Bonne fête aux ${saint(j)} !".let { t ->
+                // Fêtes qui ne sont pas des prénoms
+                if (saint(j) in setOf("Toussaint", "Défunts", "Noël", "Assomption", "Annonciation", "Visitation", "Transfiguration",
+                        "Croix Glorieuse", "Présentation du Seigneur", "Présentation de Marie", "Nativité de Marie",
+                        "Immaculée Conception", "Conversion de Paul", "Saints Innocents", "Notre-Dame de Lourdes",
+                        "Notre-Dame du Mont Carmel", "Marie, Mère de Dieu")) saint(j) else t
+            })
+        }
+    }
+
     fun planifier(ctx: Context, evenements: List<Evenement>, anniversaires: List<Anniversaire>, couple: java.time.LocalDate?, moi: Who) {
         val am = ctx.getSystemService(AlarmManager::class.java) ?: return
         val now = System.currentTimeMillis()
@@ -81,7 +97,7 @@ object Rappels {
                     if (!e.journee) append(" à ${e.heure.replace(":", "h")}")
                 }
                 Item("${e.id}_${e.majLe}", at, e.titre.ifBlank { "Rdv" }, quand)
-            } + listOfNotNull(couple?.let { debut ->
+            } + saintsAVenir(now) + listOfNotNull(couple?.let { debut ->
                 val jour = prochainMoisEnsemble(debut, java.time.LocalDate.now())
                 val n = moisEnsemble(debut, jour)
                 val at = jour.atTime(8, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -133,8 +149,15 @@ object Rappels {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
         runCatching { NotificationManagerCompat.from(ctx).notify(id.hashCode(), n) }
-        // L'item est consommé
-        ecrire(ctx, lire(ctx).filter { it.id != id })
+        // L'item est consommé ; un saint relance la chaîne même si l'appli n'est pas ouverte
+        val reste = lire(ctx).filter { it.id != id }
+        if (id.startsWith("saint_")) {
+            val am = ctx.getSystemService(AlarmManager::class.java)
+            val deja = reste.map { it.id }.toSet()
+            val nouveaux = saintsAVenir(System.currentTimeMillis()).filter { it.id !in deja }
+            if (am != null) nouveaux.forEach { programmer(ctx, am, it) }
+            ecrire(ctx, reste + nouveaux)
+        } else ecrire(ctx, reste)
     }
 }
 

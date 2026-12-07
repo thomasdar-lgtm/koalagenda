@@ -173,6 +173,15 @@ class ModelTest {
         assertEquals(2, moisEnsemble(d("2026-12-31"), d("2027-02-28")))
     }
 
+    @Test fun saints() {
+        assertEquals("Geneviève", saint(d("2026-01-03")))
+        assertEquals("Auguste", saint(d("2028-02-29")))
+        assertEquals("Nicolas", saint(d("2026-12-06")))
+        assertEquals("Sylvestre", saint(d("2026-12-31")))
+        var x = d("2028-01-01")
+        while (x.year == 2028) { assertTrue(saint(x).isNotBlank()); x = x.plusDays(1) }
+    }
+
     @Test fun rappel() {
         val e = Evenement(date = d("2026-12-02"), heure = "14:30", rappel = 60)
         val attendu = d("2026-12-02").atTime(13, 30).toInstant(ZoneOffset.UTC).toEpochMilli()
