@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.koala.koalagenda
 
 import androidx.compose.animation.AnimatedContent
@@ -9,6 +11,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,6 +80,8 @@ data class Selection(
     val echange: Boolean = false, val who: Who = Who.THOMAS,
     /** Échange : personne(s) dont on déplace le repos, choisie(s) au premier jour touché. */
     val qui: Set<Who> = emptySet(),
+    /** Sélection libre (appui long) : on choisit ensuite quoi ajouter. */
+    val libre: Boolean = false,
 )
 
 @Composable
@@ -97,6 +102,7 @@ fun MonthScreen(
     semaine: LocalDate,
     onSemaine: (LocalDate) -> Unit,
     onRecherche: () -> Unit,
+    onActionSel: (String, Set<Who>, Set<LocalDate>) -> Unit,
     selection: Selection?,
     onSelection: (Selection?) -> Unit,
     onValider: (Selection) -> Unit,
@@ -122,9 +128,22 @@ fun MonthScreen(
                 sel.jours.size == 1 -> onSelection(sel.copy(jours = sel.jours + d))
                 else -> premierJour(sel, d)
             }
-            else -> onSelection(sel.copy(jours = if (d in sel.jours) sel.jours - d else sel.jours + d))
+            else -> {
+                val j = if (d in sel.jours) sel.jours - d else sel.jours + d
+                if (sel.libre && j.isEmpty()) onSelection(null) else onSelection(sel.copy(jours = j))
+            }
         }
     }
+    val clicLong: (LocalDate) -> Unit = { d ->
+        if (selection == null) onSelection(Selection(false, Etat.REPOS, emptySet(), setOf(d), who = moi, libre = true))
+        else clicJour(d)
+    }
+    var menuSel by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (menuSel && selection != null) MenuSelection(
+        moi, selection.jours.size,
+        onDismiss = { menuSel = false },
+        onAction = { action, qui -> menuSel = false; onActionSel(action, qui, selection.jours); onSelection(null) },
+    )
     choixQui?.let { d ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { choixQui = null },
@@ -296,7 +315,7 @@ fun MonthScreen(
                     },
                     modifier = Modifier.fillMaxSize(),
                     label = "semaine",
-                ) { l -> VueSemaine(state, l, today, parJour, selection?.jours, clicJour) }
+                ) { l -> VueSemaine(state, l, today, parJour, selection?.jours, clicJour, clicLong) }
                 else AnimatedContent(
                     targetState = mois,
                     transitionSpec = {
@@ -306,9 +325,9 @@ fun MonthScreen(
                     },
                     modifier = Modifier.fillMaxSize(),
                     label = "mois",
-                ) { m -> Grille(state, m, today, parJour, selection?.jours, clicJour) }
+                ) { m -> Grille(state, m, today, parJour, selection?.jours, clicJour, clicLong) }
             }
-            if (selection != null) BarreSelection(state, moi, selection, onSelection, onValider)
+            if (selection != null) BarreSelection(state, moi, selection, onSelection, onValider) { menuSel = true }
         }
     }
 }
@@ -327,6 +346,7 @@ private fun Grille(
     parJour: Map<LocalDate, List<Evenement>>,
     choisis: Set<LocalDate>?,
     onDay: (LocalDate) -> Unit,
+    onLong: (LocalDate) -> Unit,
 ) {
     val debut = lundi(mois.atDay(1))
     Column(Modifier.fillMaxSize()) {
@@ -336,7 +356,7 @@ private fun Grille(
                     val d = debut.plusDays((s * 7 + j).toLong())
                     Case(
                         state, d, d.month == mois.month, d == today, parJour[d].orEmpty(), choisis?.contains(d),
-                        Modifier.weight(1f).fillMaxHeight().padding(1.5.dp),
+                        Modifier.weight(1f).fillMaxHeight().padding(1.5.dp), { onLong(d) },
                     ) { onDay(d) }
                 }
             }
@@ -355,6 +375,7 @@ private fun Case(
     evts: List<Evenement>,
     choisi: Boolean?,
     modifier: Modifier,
+    onLong: () -> Unit,
     onClick: () -> Unit,
 ) {
     val fond = if (state.enfants.presents(d)) FondEnfants else Navy2
@@ -367,7 +388,7 @@ private fun Case(
                     else -> Modifier
                 }
             )
-            .clickable { onClick() }.padding(3.dp),
+            .combinedClickable(onClick = onClick, onLongClick = onLong).padding(3.dp),
     ) {
         val gap = 3.dp
         val slot = minOf((maxWidth - gap) / 2, 26.dp)
@@ -448,10 +469,19 @@ private fun BarreSelection(
     sel: Selection,
     onSelection: (Selection?) -> Unit,
     onValider: (Selection) -> Unit,
+    onAjouter: () -> Unit,
 ) = Column(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(Navy3)
         .padding(horizontal = 16.dp, vertical = 12.dp),
 ) {
+    if (sel.libre) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("${sel.jours.size} jour${if (sel.jours.size > 1) "s" else ""}", color = Encre, fontWeight = FontWeight.Black, fontSize = 17.sp, modifier = Modifier.weight(1f))
+            androidx.compose.material3.TextButton(onClick = { onSelection(null) }) { Text("Annuler", color = Muted) }
+            androidx.compose.material3.Button(onClick = onAjouter) { Text("Ajouter…", fontWeight = FontWeight.Bold) }
+        }
+        return@Column
+    }
     // Pour qui (congés)
     if (!sel.ordo && !sel.echange) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -632,6 +662,7 @@ private fun VueSemaine(
     parJour: Map<LocalDate, List<Evenement>>,
     choisis: Set<LocalDate>?,
     onDay: (LocalDate) -> Unit,
+    onLong: (LocalDate) -> Unit,
 ) = Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     for (i in 0..6) {
         val d = lun.plusDays(i.toLong())
@@ -646,7 +677,7 @@ private fun VueSemaine(
                         else -> Modifier
                     }
                 )
-                .clickable { onDay(d) }.padding(horizontal = 10.dp, vertical = 6.dp),
+                .combinedClickable(onClick = { onDay(d) }, onLongClick = { onLong(d) }).padding(horizontal = 10.dp, vertical = 6.dp),
         ) {
             Column(Modifier.width(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(JOURS_LONGS[i].take(3), color = if (i >= 5) Yellow else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -695,6 +726,65 @@ private fun VueSemaine(
                         Box(Modifier.size(width = 3.dp, height = 12.dp).clip(RoundedCornerShape(2.dp)).background(c))
                         Spacer(Modifier.width(5.dp))
                         Text(t, color = Encre, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Après une sélection libre : pour qui, puis quoi ajouter. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun MenuSelection(moi: Who, nb: Int, onDismiss: () -> Unit, onAction: (String, Set<Who>) -> Unit) {
+    var qui by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(setOf(moi)) }
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Navy2,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 28.dp)) {
+            Text(
+                "$nb jour${if (nb > 1) "s" else ""} sélectionné${if (nb > 1) "s" else ""}", color = Encre,
+                fontWeight = FontWeight.Black, fontSize = 20.sp, modifier = Modifier.padding(start = 4.dp, bottom = 12.dp),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Who.entries.forEach { w -> Choix(w.label, qui == setOf(w), whoColor(w)) { qui = setOf(w) } }
+                Choix("Les deux", qui.size == 2, Yellow) { qui = Who.entries.toSet() }
+            }
+            Spacer(Modifier.height(14.dp))
+            val tuiles: List<Triple<String, Any, Pair<String, Color>>> = listOf(
+                Triple("rdv", R.drawable.ajout_rdv, "Rdv" to Color(0xFF2E86A8)),
+                Triple("evt", R.drawable.ajout_evt, "Évènement" to Color(0xFFD9706F)),
+                Triple("ordo", R.drawable.ajout_ordo, "Ordo" to Color(0xFF4469B8)),
+                Triple("conge", R.drawable.ajout_conges, "Congé" to Color(0xFF2E9283)),
+                Triple("recup", "↺", "Récup" to Color(0xFF5AA9FF)),
+                Triple("frac", "✂", "Frac" to Color(0xFFB57BFF)),
+                Triple("repos", "☾", "Repos" to Color(0xFF4CC38A)),
+                Triple("travail", "⚒", "Travail" to Color(0xFF8A93A6)),
+                Triple("sup", "+1h", "Heure sup" to Color(0xFFFF9F43)),
+            )
+            tuiles.chunked(3).forEach { ligne ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ligne.forEach { (cle, icone, nomCouleur) ->
+                        val (nom, couleur) = nomCouleur
+                        val forme = RoundedCornerShape(18.dp)
+                        Column(
+                            Modifier.weight(1f).height(92.dp).clip(forme)
+                                .background(Brush.verticalGradient(listOf(couleur.copy(alpha = 0.25f), Navy3)))
+                                .border(1.dp, couleur.copy(alpha = 0.4f), forme)
+                                .clickable { onAction(cle, qui) }.padding(10.dp),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            if (icone is Int) androidx.compose.foundation.Image(
+                                androidx.compose.ui.res.painterResource(icone), null,
+                                Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)),
+                            ) else Box(
+                                Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(couleur),
+                                contentAlignment = Alignment.Center,
+                            ) { Text(icone as String, color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp, style = Serre) }
+                            Text(nom, color = Encre, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                        }
                     }
                 }
             }

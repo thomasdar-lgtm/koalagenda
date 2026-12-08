@@ -40,7 +40,7 @@ import java.time.YearMonth
 sealed interface Screen {
     data object Month : Screen
     data class Day(val date: LocalDate) : Screen
-    data class Event(val e: Evenement, val isNew: Boolean, val from: Screen) : Screen
+    data class Event(val e: Evenement, val isNew: Boolean, val from: Screen, val autres: List<LocalDate> = emptyList()) : Screen
     data class Periode(val debut: LocalDate, val from: Screen) : Screen
     data object Roulements : Screen
     data object Compteurs : Screen
@@ -165,6 +165,34 @@ fun App(repo: Repo) {
                 semaine = semaine,
                 onSemaine = { semaine = it; mois = YearMonth.from(it.plusDays(3)) },
                 onRecherche = { screen = Screen.Recherche },
+                onActionSel = { action, qui, jours ->
+                    val tries = jours.sorted()
+                    when (action) {
+                        "rdv" -> screen = Screen.Event(nouveau(tries.first()), true, Screen.Month, tries.drop(1))
+                        "evt" -> {
+                            val suite = tries.zipWithNext().all { (a, b) -> b == a.plusDays(1) }
+                            screen = if (suite) Screen.Event(nouveau(tries.first()).copy(type = "evt", rappel = -1, fin = tries.last().takeIf { tries.size > 1 }), true, Screen.Month)
+                            else Screen.Event(nouveau(tries.first()).copy(type = "evt", rappel = -1), true, Screen.Month, tries.drop(1))
+                        }
+                        else -> {
+                            val now = System.currentTimeMillis()
+                            val l = qui.flatMap { w ->
+                                when (action) {
+                                    "ordo" -> appliquerOrdo(state.roulement(w), state.jours, w, emptySet(), jours, now)
+                                    "sup" -> tries.map { d -> (state.jour(w, d) ?: Jour(w, d)).let { it.copy(heureSup = true, etat = if (state.vu(w, d).etat.off) Etat.TRAVAIL else it.etat, majLe = now) } }
+                                    else -> {
+                                        val e = when (action) {
+                                            "conge" -> Etat.CONGE; "recup" -> Etat.RECUP; "frac" -> Etat.FRAC
+                                            "repos" -> Etat.REPOS; else -> Etat.TRAVAIL
+                                        }
+                                        tries.map { d -> (state.jour(w, d) ?: Jour(w, d)).copy(etat = e, majLe = now) }
+                                    }
+                                }
+                            }
+                            appliquer(l, "${tries.size} jour(s) · ${qui.joinToString(" et ") { it.label }}")
+                        }
+                    }
+                },
                 selection = selection,
                 onSelection = { selection = it },
                 onValider = { sel ->
@@ -243,6 +271,8 @@ fun App(repo: Repo) {
                 s.e, s.isNew, m,
                 onSave = {
                     repo.saveEvenement(it)
+                    // Sélection de plusieurs jours : une copie par jour
+                    s.autres.forEach { d -> repo.saveEvenement(it.copy(id = java.util.UUID.randomUUID().toString(), date = d, fin = null)) }
                     if (it.rappel >= 0 && (it.rappelA() ?: 0L) <= System.currentTimeMillis() && it.date >= LocalDate.now())
                         toast(ctx, "Rdv enregistré (l'heure du rappel est déjà passée)")
                     mois = YearMonth.from(it.date)
