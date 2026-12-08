@@ -73,6 +73,12 @@ fun DayScreen(
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         TopBar(fmtJour(date) + " " + date.year, onBack = { quitter() })
+        vacances(date)?.let {
+            Text(
+                "🏖 Vacances de $it (zone A)", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 16.dp, bottom = 4.dp),
+            )
+        }
         Text(
             "🕊 Saint du jour · ${saint(date)}", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),

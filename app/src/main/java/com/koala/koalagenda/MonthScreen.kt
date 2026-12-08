@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -59,6 +60,7 @@ val FondEnfants: Color get() = Theme.enfants
 val CouleurFerie: Color get() = Theme.ferie
 val CouleurEvt = Color(0xFFF08A6A)
 val CouleurCouple = Color(0xFFFF5C8A)
+val CouleurVacances = Color(0xFF8CE99A)
 
 /** Texte sans marge interne : centré pour de vrai dans les petites cases. */
 val Serre = androidx.compose.ui.text.TextStyle(
@@ -90,6 +92,11 @@ fun MonthScreen(
     onReglages: () -> Unit,
     onNewAnniv: () -> Unit,
     onNewEvt: () -> Unit,
+    vueSemaine: Boolean,
+    onVue: (Boolean) -> Unit,
+    semaine: LocalDate,
+    onSemaine: (LocalDate) -> Unit,
+    onRecherche: () -> Unit,
     selection: Selection?,
     onSelection: (Selection?) -> Unit,
     onValider: (Selection) -> Unit,
@@ -168,7 +175,14 @@ fun MonthScreen(
                 )
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.padding(end = 10.dp).size(7.dp).clip(CircleShape).background(if (state.pending) Yellow else Color.Transparent))
-                Avatar(moi, 30)
+                Box(
+                    Modifier.size(38.dp).clip(CircleShape).clickable { onRecherche() },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Filled.Search, "Rechercher", tint = Muted) }
+                Box(
+                    Modifier.padding(start = 2.dp).clip(RoundedCornerShape(50)).background(Navy3)
+                        .clickable { onVue(!vueSemaine) }.padding(horizontal = 10.dp, vertical = 6.dp),
+                ) { Text(if (vueSemaine) "Sem." else "Mois", color = Encre, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
                 Box {
                     Box(
                         Modifier.padding(start = 8.dp).size(36.dp).clip(CircleShape).background(Yellow).clickable { menuPlus = true },
@@ -200,36 +214,52 @@ fun MonthScreen(
                 Text("⚠ $it", color = Red, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 16.dp))
             }
 
-            // Mois (hauteur fixe : rien ne bouge en changeant de mois)
+            // Titre (hauteur fixe : rien ne bouge en changeant de mois ou de semaine)
+            val lunAuj = lundi(today)
+            val estCourant = if (vueSemaine) semaine == lunAuj else estMoisCourant
+            var choixSemaine by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            val precedent = { if (vueSemaine) onSemaine(semaine.minusWeeks(1)) else onMois(mois.minusMonths(1)) }
+            val suivant = { if (vueSemaine) onSemaine(semaine.plusWeeks(1)) else onMois(mois.plusMonths(1)) }
             Row(
                 Modifier.fillMaxWidth().height(52.dp).padding(start = 18.dp, end = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    MOIS[mois.monthValue - 1].replaceFirstChar { it.uppercase() },
-                    color = Encre, fontWeight = FontWeight.Black, fontSize = 26.sp, maxLines = 1,
-                )
-                Text(
-                    " ${mois.year}", color = Muted.copy(alpha = 0.55f), fontWeight = FontWeight.Bold, fontSize = 26.sp,
-                    maxLines = 1, modifier = Modifier.weight(1f),
-                )
+                if (vueSemaine) {
+                    val fin = semaine.plusDays(6)
+                    Text(
+                        "${semaine.dayOfMonth}" + (if (fin.month != semaine.month) " ${MOIS[semaine.monthValue - 1].take(4)}." else "") +
+                            " – ${fin.dayOfMonth} ${MOIS[fin.monthValue - 1].take(4)}.",
+                        color = Encre, fontWeight = FontWeight.Black, fontSize = 22.sp, maxLines = 1,
+                        modifier = Modifier.weight(1f).clickable { choixSemaine = true },
+                    )
+                } else {
+                    Text(
+                        MOIS[mois.monthValue - 1].replaceFirstChar { it.uppercase() },
+                        color = Encre, fontWeight = FontWeight.Black, fontSize = 26.sp, maxLines = 1,
+                    )
+                    Text(
+                        " ${mois.year}", color = Muted.copy(alpha = 0.55f), fontWeight = FontWeight.Bold, fontSize = 26.sp,
+                        maxLines = 1, modifier = Modifier.weight(1f),
+                    )
+                }
                 Box(
-                    Modifier.padding(end = 6.dp).alpha(if (estMoisCourant) 0f else 1f).clip(RoundedCornerShape(50))
+                    Modifier.padding(end = 6.dp).alpha(if (estCourant) 0f else 1f).clip(RoundedCornerShape(50))
                         .background(Yellow)
-                        .clickable(enabled = !estMoisCourant) { onMois(YearMonth.from(today)) }
+                        .clickable(enabled = !estCourant) { if (vueSemaine) onSemaine(lunAuj) else onMois(YearMonth.from(today)) }
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                 ) { Text("Auj.", color = Sombre, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
-                RondBouton({ onMois(mois.minusMonths(1)) }) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Mois précédent", tint = Encre)
+                RondBouton({ precedent() }) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Précédent", tint = Encre)
                 }
                 Spacer(Modifier.width(6.dp))
-                RondBouton({ onMois(mois.plusMonths(1)) }) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Mois suivant", tint = Encre)
+                RondBouton({ suivant() }) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Suivant", tint = Encre)
                 }
             }
+            if (choixSemaine) ChoixSemaine(semaine, onDismiss = { choixSemaine = false }) { onSemaine(lundi(it)); choixSemaine = false }
 
             // Jours de la semaine
-            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp)) {
+            if (!vueSemaine) Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp)) {
                 JOURS_COURTS.forEachIndexed { i, l ->
                     Text(
                         l, color = if (i >= 5) Yellow.copy(alpha = 0.7f) else Muted.copy(alpha = 0.7f),
@@ -241,18 +271,28 @@ fun MonthScreen(
 
             // Calendrier : 6 semaines, remplit l'écran ; glisser pour changer de mois
             Box(
-                Modifier.weight(1f).fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 6.dp).pointerInput(mois) {
+                Modifier.weight(1f).fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 6.dp).pointerInput(mois, semaine, vueSemaine) {
                     var total = 0f
                     detectHorizontalDragGestures(
                         onDragStart = { total = 0f },
                         onDragEnd = {
-                            if (total > 120f) onMois(mois.minusMonths(1))
-                            else if (total < -120f) onMois(mois.plusMonths(1))
+                            if (total > 120f) precedent()
+                            else if (total < -120f) suivant()
                         },
                     ) { _, d -> total += d }
                 },
             ) {
-                AnimatedContent(
+                if (vueSemaine) AnimatedContent(
+                    targetState = semaine,
+                    transitionSpec = {
+                        val dir = if (targetState > initialState) 1 else -1
+                        (slideInHorizontally { it * dir } + fadeIn()) togetherWith
+                            (slideOutHorizontally { -it * dir } + fadeOut())
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                    label = "semaine",
+                ) { l -> VueSemaine(state, l, today, parJour, selection?.jours, clicJour) }
+                else AnimatedContent(
                     targetState = mois,
                     transitionSpec = {
                         val dir = if (targetState > initialState) 1 else -1
@@ -329,6 +369,10 @@ private fun Case(
         val barre = 17.dp
         val place = maxHeight - 22.dp - gap - slot - gap
         val lignes = (place / (barre + 2.dp)).toInt().coerceIn(0, 3)
+        if (vacances(d) != null) Box(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth(0.6f).height(2.dp).clip(RoundedCornerShape(1.dp))
+                .background(CouleurVacances),
+        )
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 Modifier.size(22.dp).clip(CircleShape)
@@ -456,9 +500,13 @@ fun LigneEvenement(e: Evenement, showDate: Boolean, onClick: () -> Unit) = Row(
     verticalAlignment = Alignment.CenterVertically,
 ) {
     if (showDate) {
-        Column(Modifier.width(38.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.width(52.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("${e.date.dayOfMonth}", color = Encre, fontWeight = FontWeight.Black, fontSize = 20.sp)
-            Text(JOURS_LONGS[e.date.dayOfWeek.value - 1].take(3), color = Muted, fontSize = 11.sp)
+            Text(
+                JOURS_LONGS[e.date.dayOfWeek.value - 1].take(3) + " " + MOIS[e.date.monthValue - 1].take(3) +
+                    (if (e.date.year != LocalDate.now().year) " ${e.date.year % 100}" else ""),
+                color = Muted, fontSize = 10.sp, maxLines = 1,
+            )
         }
         Spacer(Modifier.width(10.dp))
     }
@@ -550,5 +598,101 @@ private fun Tuile(t: Triple<Int, String, Color>, modifier: Modifier, large: Bool
     ) {
         contenu()
         Text(titre, color = Encre, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 17.sp)
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun ChoixSemaine(semaine: LocalDate, onDismiss: () -> Unit, onOk: (LocalDate) -> Unit) {
+    val st = androidx.compose.material3.rememberDatePickerState(
+        initialSelectedDateMillis = semaine.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(),
+    )
+    androidx.compose.material3.DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                st.selectedDateMillis?.let { onOk(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneOffset.UTC).toLocalDate()) }
+            }) { Text("OK") }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Annuler") } },
+    ) { androidx.compose.material3.DatePicker(st, showModeToggle = false) }
+}
+
+/** Semaine : une ligne par jour, avec tout en clair. */
+@Composable
+private fun VueSemaine(
+    state: AgendaState,
+    lun: LocalDate,
+    today: LocalDate,
+    parJour: Map<LocalDate, List<Evenement>>,
+    choisis: Set<LocalDate>?,
+    onDay: (LocalDate) -> Unit,
+) = Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    for (i in 0..6) {
+        val d = lun.plusDays(i.toLong())
+        val forme = RoundedCornerShape(14.dp)
+        val fond = if (state.enfants.presents(d)) FondEnfants else Navy2
+        Row(
+            Modifier.weight(1f).fillMaxWidth().clip(forme).background(fond)
+                .then(
+                    when {
+                        choisis?.contains(d) == true -> Modifier.border(2.5.dp, Yellow, forme)
+                        d == today -> Modifier.border(1.dp, Theme.aujourdhui, forme)
+                        else -> Modifier
+                    }
+                )
+                .clickable { onDay(d) }.padding(horizontal = 10.dp, vertical = 6.dp),
+        ) {
+            Column(Modifier.width(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(JOURS_LONGS[i].take(3), color = if (i >= 5) Yellow else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "${d.dayOfMonth}", fontSize = 20.sp, fontWeight = FontWeight.Black,
+                    color = if (ferie(d) != null) CouleurFerie else Encre,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                // Ligne des états : repos, congés, Ordo, heure sup
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Who.entries.forEach { w ->
+                        val v = state.vu(w, d)
+                        val c = whoColor(w)
+                        val texte = buildList {
+                            if (v.etat.off) add(v.etat.label)
+                            if (v.remplacement.isNotBlank()) add(v.remplacement)
+                            if (v.heureSup) add("+1h")
+                        }
+                        if (texte.isNotEmpty()) Text(
+                            "${w.label} · ${texte.joinToString(" · ")}",
+                            color = if (v.etat.off) Sombre else Encre, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                            modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                                .background(if (v.etat.off) c else if (v.remplacement.isNotBlank()) BleuRemplacement.copy(alpha = 0.35f) else Navy3)
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                    vacances(d)?.let {
+                        Text("🏖 $it", color = Muted, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 2.dp, top = 2.dp))
+                    }
+                }
+                val lignes = buildList {
+                    ferie(d)?.let { add("Férié · $it" to CouleurFerie) }
+                    moisEnsemble(state.couple, d)?.let { add("❤️ ${texteEnsemble(it)} ensemble" to CouleurCouple) }
+                    anniversairesDu(state.anniversaires, d).forEach { a ->
+                        add("🎂 ${a.nom}" + (a.age(d.year)?.let { " · $it ans" } ?: "") to CouleurAnniv)
+                    }
+                    parJour[d].orEmpty().sortedWith(compareBy({ if (it.estEvt) 0 else 1 }, { it.heure })).forEach { e ->
+                        val h = if (e.estEvt || e.journee) "" else e.heure.replace(":", "h") + " · "
+                        add(h + e.titre.ifBlank { if (e.estEvt) "Évènement" else "Rdv" } to (if (e.estEvt) CouleurEvt else pourColor(e.pour)))
+                    }
+                }
+                lignes.forEach { (t, c) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(width = 3.dp, height = 12.dp).clip(RoundedCornerShape(2.dp)).background(c))
+                        Spacer(Modifier.width(5.dp))
+                        Text(t, color = Encre, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
     }
 }

@@ -33,6 +33,7 @@ sealed interface Screen {
     data object Compteurs : Screen
     data object Reglages : Screen
     data object Apparence : Screen
+    data object Recherche : Screen
     data object Anniversaires : Screen
     data class AnnivEdit(val a: Anniversaire, val isNew: Boolean, val from: Screen) : Screen
 }
@@ -105,6 +106,8 @@ fun App(repo: Repo) {
     var screen by remember { mutableStateOf<Screen>(Screen.Month) }
     var mois by remember { mutableStateOf(YearMonth.now()) }
     var selection by remember { mutableStateOf<Selection?>(null) }
+    var vueSemaine by remember { mutableStateOf(false) }
+    var semaine by remember { mutableStateOf(lundi(LocalDate.now())) }
     val state by repo.state.collectAsState()
     val upd = remember { UpdateState() }
     LaunchedEffect(Unit) { upd.info = runCatching { Updater.check() }.getOrNull() }
@@ -130,6 +133,16 @@ fun App(repo: Repo) {
                     val d = if (YearMonth.from(today) == mois) today else mois.atDay(1)
                     screen = Screen.Event(nouveau(d).copy(type = "evt", rappel = -1), true, Screen.Month)
                 },
+                vueSemaine = vueSemaine,
+                onVue = { v ->
+                    vueSemaine = v
+                    // garder la même période en basculant
+                    if (v) semaine = lundi(if (YearMonth.from(LocalDate.now()) == mois) LocalDate.now() else mois.atDay(1))
+                    else mois = YearMonth.from(semaine.plusDays(3))
+                },
+                semaine = semaine,
+                onSemaine = { semaine = it; mois = YearMonth.from(it.plusDays(3)) },
+                onRecherche = { screen = Screen.Recherche },
                 selection = selection,
                 onSelection = { selection = it },
                 onValider = { sel ->
@@ -164,6 +177,13 @@ fun App(repo: Repo) {
                 enfants = state.enfants,
                 onEnfants = { repo.saveEnfants(it) },
 
+                onBack = { screen = Screen.Month },
+            )
+
+            Screen.Recherche -> RechercheScreen(
+                state, m,
+                onEvent = { screen = Screen.Event(it, false, Screen.Recherche) },
+                onAnniv = { screen = Screen.AnnivEdit(it, false, Screen.Recherche) },
                 onBack = { screen = Screen.Month },
             )
 
@@ -203,7 +223,7 @@ fun App(repo: Repo) {
                     if (it.rappel >= 0 && (it.rappelA() ?: 0L) <= System.currentTimeMillis() && it.date >= LocalDate.now())
                         toast(ctx, "Rdv enregistré (l'heure du rappel est déjà passée)")
                     mois = YearMonth.from(it.date)
-                    screen = if (s.from is Screen.Day) Screen.Day(it.date) else Screen.Month
+                    screen = when (s.from) { is Screen.Day -> Screen.Day(it.date); Screen.Recherche -> Screen.Recherche; else -> Screen.Month }
                 },
                 onDelete = { repo.deleteEvenement(it); screen = s.from },
                 onBack = { screen = s.from },

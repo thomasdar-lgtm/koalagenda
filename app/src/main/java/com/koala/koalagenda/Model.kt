@@ -467,3 +467,19 @@ fun prochainMoisEnsemble(debut: LocalDate, d: LocalDate): LocalDate {
     repeat(32) { if (moisEnsemble(debut, x) != null) return x; x = x.plusDays(1) }
     return x
 }
+
+/** Vacances scolaires zone A (académie de Bordeaux) : du premier au dernier jour sans classe. */
+private val VACANCES = listOf(
+    Triple("2025-10-18", "2025-11-02", "Toussaint"),
+    Triple("2025-12-20", "2026-01-04", "Noël"),
+    Triple("2026-02-07", "2026-02-22", "Hiver"),
+    Triple("2026-04-04", "2026-04-19", "Printemps"),
+    Triple("2026-07-04", "2026-08-31", "Été"),
+    Triple("2026-10-17", "2026-11-01", "Toussaint"),
+    Triple("2026-12-19", "2027-01-03", "Noël"),
+    Triple("2027-02-13", "2027-02-28", "Hiver"),
+    Triple("2027-04-10", "2027-04-25", "Printemps"),
+    Triple("2027-07-03", "2027-08-31", "Été"),
+).map { (a, b, n) -> Triple(LocalDate.parse(a), LocalDate.parse(b), n) }
+
+fun vacances(d: LocalDate): String? = VACANCES.firstOrNull { !d.isBefore(it.first) && !d.isAfter(it.second) }?.third

@@ -182,6 +182,14 @@ class ModelTest {
         while (x.year == 2028) { assertTrue(saint(x).isNotBlank()); x = x.plusDays(1) }
     }
 
+    @Test fun vacancesZoneA() {
+        assertEquals("Noël", vacances(d("2026-12-19")))
+        assertEquals("Noël", vacances(d("2027-01-03")))
+        assertEquals(null, vacances(d("2027-01-04")))
+        assertEquals("Hiver", vacances(d("2027-02-20")))
+        assertEquals(null, vacances(d("2026-12-18")))
+    }
+
     @Test fun rappel() {
         val e = Evenement(date = d("2026-12-02"), heure = "14:30", rappel = 60)
         val attendu = d("2026-12-02").atTime(13, 30).toInstant(ZoneOffset.UTC).toEpochMilli()
