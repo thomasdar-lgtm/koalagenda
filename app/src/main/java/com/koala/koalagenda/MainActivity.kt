@@ -160,6 +160,7 @@ fun App(repo: Repo) {
                 onSignOut = { repo.signOut(); signedIn = false; screen = Screen.Month },
                 onApparence = { screen = Screen.Apparence },
                 onAnniversaires = { screen = Screen.Anniversaires },
+                onRappels = { repo.replanifierRappels() },
                 enfants = state.enfants,
                 onEnfants = { repo.saveEnfants(it) },
 

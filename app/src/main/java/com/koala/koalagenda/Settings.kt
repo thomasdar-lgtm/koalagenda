@@ -252,6 +252,7 @@ fun ReglagesScreen(
     onSignOut: () -> Unit,
     onApparence: () -> Unit,
     onAnniversaires: () -> Unit,
+    onRappels: () -> Unit,
     enfants: Enfants,
     onEnfants: (Enfants) -> Unit,
 
@@ -304,7 +305,29 @@ fun ReglagesScreen(
                 TuileReglage(R.drawable.reg_anniv, "Anniversaires", Color(0xFF9A58B0), Modifier.weight(1f), onAnniversaires)
                 TuileReglage(R.drawable.reg_apparence, "Apparence", Color(0xFFFF9F43), Modifier.weight(1f), onApparence)
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(10.dp))
+            // Saint du jour (propre à ce téléphone)
+            var saintOn by remember { mutableStateOf(Rappels.saintActif(ctx)) }
+            var saintH by remember { mutableStateOf(Rappels.saintHeure(ctx)) }
+            Row(
+                Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(Navy2)
+                    .padding(start = 16.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("🕊", fontSize = 20.sp)
+                Spacer(Modifier.width(10.dp))
+                Text("Saint du jour", color = Encre, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                if (saintOn) HeureChamp("Notif", saintH, Modifier.width(86.dp)) { h ->
+                    saintH = h
+                    Rappels.reglerSaint(ctx, true, h); onRappels()
+                }
+                Spacer(Modifier.width(8.dp))
+                androidx.compose.material3.Switch(checked = saintOn, onCheckedChange = { on ->
+                    saintOn = on
+                    Rappels.reglerSaint(ctx, on, saintH); onRappels()
+                })
+            }
+            Spacer(Modifier.height(10.dp))
             // Ce téléphone
             Row(
                 Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(Navy2)

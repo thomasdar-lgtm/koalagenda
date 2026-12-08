@@ -69,12 +69,24 @@ object Rappels {
     }
 
     /** Saint du jour, chaque matin à 7h, sur les 14 prochains jours. */
-    private fun saintsAVenir(now: Long): List<Item> {
+    /** Réglage propre à chaque téléphone : notification du saint, et à quelle heure. */
+    fun saintActif(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("saint_actif", true)
+    fun saintHeure(ctx: Context): java.time.LocalTime =
+        java.time.LocalTime.ofSecondOfDay(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("saint_heure", 7 * 3600).toLong())
+
+    fun reglerSaint(ctx: Context, actif: Boolean, heure: java.time.LocalTime) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("saint_actif", actif).putInt("saint_heure", heure.toSecondOfDay()).apply()
+    }
+
+    private fun saintsAVenir(ctx: Context, now: Long): List<Item> {
+        if (!saintActif(ctx)) return emptyList()
+        val h = saintHeure(ctx)
         val zone = java.time.ZoneId.systemDefault()
         val auj = java.time.LocalDate.now()
         return (0L..13L).map { auj.plusDays(it) }.mapNotNull { j ->
-            val at = j.atTime(7, 0).atZone(zone).toInstant().toEpochMilli()
-            if (at <= now) null else Item("saint_$j", at, "🕊 Saint du jour", "Bonne fête aux ${saint(j)} !".let { t ->
+            val at = j.atTime(h).atZone(zone).toInstant().toEpochMilli()
+            if (at <= now) null else Item("saint_${j}_${h.toSecondOfDay()}", at, "🕊 Saint du jour", "Bonne fête aux ${saint(j)} !".let { t ->
                 // Fêtes qui ne sont pas des prénoms
                 if (saint(j) in setOf("Toussaint", "Défunts", "Noël", "Assomption", "Annonciation", "Visitation", "Transfiguration",
                         "Croix Glorieuse", "Présentation du Seigneur", "Présentation de Marie", "Nativité de Marie",
@@ -97,7 +109,7 @@ object Rappels {
                     if (!e.journee) append(" à ${e.heure.replace(":", "h")}")
                 }
                 Item("${e.id}_${e.majLe}", at, e.titre.ifBlank { "Rdv" }, quand)
-            } + saintsAVenir(now) + listOfNotNull(couple?.let { debut ->
+            } + saintsAVenir(ctx, now) + listOfNotNull(couple?.let { debut ->
                 val jour = prochainMoisEnsemble(debut, java.time.LocalDate.now())
                 val n = moisEnsemble(debut, jour)
                 val at = jour.atTime(8, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -154,7 +166,7 @@ object Rappels {
         if (id.startsWith("saint_")) {
             val am = ctx.getSystemService(AlarmManager::class.java)
             val deja = reste.map { it.id }.toSet()
-            val nouveaux = saintsAVenir(System.currentTimeMillis()).filter { it.id !in deja }
+            val nouveaux = saintsAVenir(ctx, System.currentTimeMillis()).filter { it.id !in deja }
             if (am != null) nouveaux.forEach { programmer(ctx, am, it) }
             ecrire(ctx, reste + nouveaux)
         } else ecrire(ctx, reste)
