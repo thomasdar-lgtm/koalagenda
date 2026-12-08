@@ -136,9 +136,12 @@ fun App(repo: Repo) {
                     val now = System.currentTimeMillis()
                     if (sel.echange) {
                         val (a, b) = sel.jours.sorted().let { it[0] to it[1] }
-                        val l = echangerRepos(state.roulement(sel.who), state.jours, sel.who, a, b, now)
-                        if (l == null) toast(ctx, "Choisis un jour de repos et un jour travaillé de ${sel.who.label}")
-                        else { repo.saveJours(l); toast(ctx, "Repos de ${sel.who.label} déplacé"); selection = null }
+                        val res = sel.qui.associateWith { w -> echangerRepos(state.roulement(w), state.jours, w, a, b, now) }
+                        val ok = res.filterValues { it != null }
+                        val ko = res.filterValues { it == null }.keys
+                        ok.values.forEach { repo.saveJours(it!!) }
+                        if (ko.isNotEmpty()) toast(ctx, "Impossible pour ${ko.joinToString(" et ") { it.label }} : choisis un jour travaillé")
+                        else { toast(ctx, "Repos déplacé"); selection = null }
                     } else {
                         val l = if (sel.ordo) appliquerOrdo(state.roulement(sel.who), state.jours, sel.who, sel.avant, sel.jours, now)
                         else appliquerEtat(state.jours, sel.who, sel.etat, sel.avant, sel.jours, now)

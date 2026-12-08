@@ -70,7 +70,12 @@ val Serre = androidx.compose.ui.text.TextStyle(
 )
 
 /** Saisie sur plusieurs jours (Ordo ou congés), sur un ou plusieurs mois. */
-data class Selection(val ordo: Boolean, val etat: Etat, val avant: Set<LocalDate>, val jours: Set<LocalDate>, val echange: Boolean = false, val who: Who = Who.THOMAS)
+data class Selection(
+    val ordo: Boolean, val etat: Etat, val avant: Set<LocalDate>, val jours: Set<LocalDate>,
+    val echange: Boolean = false, val who: Who = Who.THOMAS,
+    /** Échange : personne(s) dont on déplace le repos, choisie(s) au premier jour touché. */
+    val qui: Set<Who> = emptySet(),
+)
 
 @Composable
 fun MonthScreen(
@@ -91,16 +96,62 @@ fun MonthScreen(
 ) {
     var menuPlus by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.activity.compose.BackHandler(enabled = selection != null) { onSelection(null) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var choixQui by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<LocalDate?>(null) }
+    val premierJour: (Selection, LocalDate) -> Unit = { sel, d ->
+        val off = Who.entries.filter { state.vu(it, d).etat.off }
+        when (off.size) {
+            0 -> toast(ctx, "Touche d'abord un jour de repos")
+            1 -> onSelection(sel.copy(jours = setOf(d), qui = setOf(off[0])))
+            else -> choixQui = d
+        }
+    }
     val clicJour: (LocalDate) -> Unit = { d ->
-        if (selection != null) onSelection(selection.copy(jours = when {
-            d in selection.jours -> selection.jours - d
-            selection.echange && selection.jours.size >= 2 -> setOf(d)
-            else -> selection.jours + d
-        }))
-        else onDay(d)
+        val sel = selection
+        when {
+            sel == null -> onDay(d)
+            sel.echange -> when {
+                d in sel.jours -> onSelection(sel.copy(jours = emptySet(), qui = emptySet()))
+                sel.jours.size == 1 -> onSelection(sel.copy(jours = sel.jours + d))
+                else -> premierJour(sel, d)
+            }
+            else -> onSelection(sel.copy(jours = if (d in sel.jours) sel.jours - d else sel.jours + d))
+        }
+    }
+    choixQui?.let { d ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { choixQui = null },
+            title = { Text("Quel repos déplacer ?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(setOf(Who.THOMAS) to "Thomas", setOf(Who.CINDY) to "Cindy", Who.entries.toSet() to "Les deux").forEach { (q, nom) ->
+                        androidx.compose.material3.Button(
+                            onClick = {
+                                choixQui = null
+                                selection?.let { onSelection(it.copy(jours = setOf(d), qui = q)) }
+                            },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = if (q.size == 1) whoColor(q.first()) else Yellow, contentColor = Sombre,
+                            ),
+                        ) { Text(nom, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { choixQui = null }) { Text("Annuler") } },
+        )
     }
     val today = LocalDate.now()
-    val parJour = state.evenements.filter { it.visiblePar(moi) }.groupBy { it.date }
+    val parJour = androidx.compose.runtime.remember(state.evenements, moi) {
+        val m = mutableMapOf<LocalDate, MutableList<Evenement>>()
+        state.evenements.filter { it.visiblePar(moi) }.forEach { e ->
+            var x = e.date
+            var n = 0
+            while (!x.isAfter(e.dernierJour) && n < 400) { m.getOrPut(x) { mutableListOf() } += e; x = x.plusDays(1); n++ }
+        }
+        m
+    }
     val estMoisCourant = mois == YearMonth.from(today)
 
     Box(Modifier.fillMaxSize()) {
@@ -352,8 +403,8 @@ private fun BarreSelection(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(Navy3)
         .padding(horizontal = 16.dp, vertical = 12.dp),
 ) {
-    // Pour qui (congés et échange de repos)
-    if (!sel.ordo) {
+    // Pour qui (congés)
+    if (!sel.ordo && !sel.echange) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Who.entries.forEach { w ->
                 Choix(w.label, sel.who == w, whoColor(w)) {
@@ -382,10 +433,11 @@ private fun BarreSelection(
         val texte = when {
             sel.echange -> {
                 val l = sel.jours.sorted()
+                val noms = when (sel.qui.size) { 0 -> ""; 1 -> sel.qui.first().label + " · "; else -> "Les deux · " }
                 when (l.size) {
-                    0 -> "Touche le repos"
-                    1 -> "${court(l[0])} ⇄ …"
-                    else -> "${court(l[0])} ⇄ ${court(l[1])}"
+                    0 -> "Touche un repos"
+                    1 -> "$noms${court(l[0])} ⇄ …"
+                    else -> "$noms${court(l[0])} ⇄ ${court(l[1])}"
                 }
             }
             sel.ordo -> "Ordo · ${sel.jours.size} j"
