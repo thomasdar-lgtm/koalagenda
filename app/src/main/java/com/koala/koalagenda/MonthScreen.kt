@@ -168,12 +168,17 @@ fun MonthScreen(
                 Modifier.fillMaxWidth().height(48.dp).padding(start = 16.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Logo(20)
-                Text(
-                    BuildConfig.VERSION_NAME, color = Muted.copy(alpha = 0.6f), fontSize = 10.sp,
-                    modifier = Modifier.padding(start = 6.dp, top = 8.dp),
-                )
-                Spacer(Modifier.weight(1f))
+                // Partie gauche compressible : les boutons de droite restent toujours visibles
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.Image(
+                        androidx.compose.ui.res.painterResource(R.drawable.logo), null,
+                        Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)),
+                    )
+                    Text(
+                        BuildConfig.VERSION_NAME, color = Muted.copy(alpha = 0.6f), fontSize = 10.sp, maxLines = 1,
+                        modifier = Modifier.padding(start = 6.dp, top = 8.dp),
+                    )
+                }
                 Box(Modifier.padding(end = 10.dp).size(7.dp).clip(CircleShape).background(if (state.pending) Yellow else Color.Transparent))
                 Box(
                     Modifier.size(38.dp).clip(CircleShape).clickable { onRecherche() },
