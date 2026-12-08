@@ -127,13 +127,14 @@ class Repo private constructor(private val ctx: Context) {
             if (snap == null) return@addSnapshotListener
             val m = snap.documents.mapNotNull { Jour.fromMap(it.data ?: emptyMap()) }.associateBy { it.id }
             maj("j", snap.metadata.hasPendingWrites(), null) { it.copy(jours = m) }
+            planifierTout()
         }
         regs += evenements.addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
             if (err != null) { maj("e", false, err.message) { it }; return@addSnapshotListener }
             if (snap == null) return@addSnapshotListener
             val l = snap.documents.mapNotNull { Evenement.fromMap(it.id, it.data ?: emptyMap()) }
             maj("e", snap.metadata.hasPendingWrites(), null) { it.copy(evenements = trierEvenements(l)) }
-            moi?.let { Rappels.planifier(ctx, l, _state.value.anniversaires, _state.value.couple, it) }
+            planifierTout()
         }
         listenCouleurs()
         listenEnfants()
@@ -144,7 +145,7 @@ class Repo private constructor(private val ctx: Context) {
             val l = snap.documents.mapNotNull { Anniversaire.fromMap(it.id, it.data ?: emptyMap()) }
                 .sortedWith(compareBy({ it.mois }, { it.jour }, { it.nom }))
             maj("a", snap.metadata.hasPendingWrites(), null) { it.copy(anniversaires = l) }
-            moi?.let { Rappels.planifier(ctx, _state.value.evenements, l, _state.value.couple, it) }
+            planifierTout()
         }
     }
 
@@ -186,7 +187,7 @@ class Repo private constructor(private val ctx: Context) {
             val debut = if (!actif) null else (snap.getString("debut") ?: "2025-06-27")
                 .let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
             maj("cp", snap.metadata.hasPendingWrites(), null) { it.copy(couple = debut) }
-            moi?.let { Rappels.planifier(ctx, _state.value.evenements, _state.value.anniversaires, debut, it) }
+            planifierTout()
         }
     }
 
@@ -203,9 +204,70 @@ class Repo private constructor(private val ctx: Context) {
             .set(mapOf(w.id to c), com.google.firebase.firestore.SetOptions.merge())
     }
 
+    private fun planifierTout() {
+        val m = moi ?: return
+        if (!_state.value.loaded) return
+        val s = _state.value
+        Rappels.planifier(ctx, s.evenements, s.anniversaires, s.couple, m, resumeSemaine(s, m))
+    }
+
+    /** Exporte tout l'agenda en JSON (fichier de sauvegarde). */
+    fun exporter(): String {
+        val s = _state.value
+        val o = org.json.JSONObject()
+        o.put("version", 1)
+        o.put("roulements", org.json.JSONObject().apply { s.roulements.forEach { (w, r) -> put(w.id, org.json.JSONObject(r.toMap())) } })
+        o.put("jours", org.json.JSONArray().apply { s.jours.values.forEach { put(org.json.JSONObject(it.toMap())) } })
+        o.put("evenements", org.json.JSONArray().apply { s.evenements.forEach { put(org.json.JSONObject(it.toMap()).put("id", it.id)) } })
+        o.put("anniversaires", org.json.JSONArray().apply { s.anniversaires.forEach { put(org.json.JSONObject(it.toMap()).put("id", it.id)) } })
+        o.put("couleurs", org.json.JSONObject().apply { s.couleurs.forEach { (w, c) -> put(w.id, c) } })
+        o.put("enfants", org.json.JSONObject(s.enfants.toMap()))
+        o.put("couple", s.couple?.toString() ?: "")
+        return o.toString(1)
+    }
+
+    private fun jsonVersAny(v: Any?): Any? = when (v) {
+        is org.json.JSONObject -> v.keys().asSequence().associateWith { jsonVersAny(v.opt(it)) }
+        is org.json.JSONArray -> (0 until v.length()).map { jsonVersAny(v.opt(it)) }
+        org.json.JSONObject.NULL -> null
+        else -> v
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun carte(v: Any?) = (jsonVersAny(v) as? Map<String, Any?>) ?: emptyMap()
+
+    /** Restaure une sauvegarde : réécrit chaque élément (ce qui n'est pas dans le fichier est gardé). Renvoie le nombre d'éléments. */
+    fun importer(json: String): Int {
+        val o = org.json.JSONObject(json)
+        var n = 0
+        val ecritures = mutableListOf<Pair<com.google.firebase.firestore.DocumentReference, Map<String, Any?>>>()
+        o.optJSONObject("roulements")?.let { r -> Who.entries.filter { r.has(it.id) }.forEach { w ->
+            ecritures += roulements.document(w.id) to Roulement.fromMap(carte(r.get(w.id))).toMap()
+        } }
+        o.optJSONArray("jours")?.let { a -> for (i in 0 until a.length()) Jour.fromMap(carte(a.get(i)))?.let { ecritures += jours.document(it.id) to it.toMap() } }
+        o.optJSONArray("evenements")?.let { a -> for (i in 0 until a.length()) {
+            val m = carte(a.get(i)); val id = m["id"] as? String ?: continue
+            Evenement.fromMap(id, m)?.let { ecritures += evenements.document(id) to it.toMap() }
+        } }
+        o.optJSONArray("anniversaires")?.let { a -> for (i in 0 until a.length()) {
+            val m = carte(a.get(i)); val id = m["id"] as? String ?: continue
+            Anniversaire.fromMap(id, m)?.let { ecritures += db.collection("anniversaires").document(id) to it.toMap() }
+        } }
+        o.optJSONObject("couleurs")?.let { c -> ecritures += db.collection("reglages").document("couleurs") to Who.entries.filter { c.has(it.id) }.associate { it.id to c.getLong(it.id) } }
+        o.optJSONObject("enfants")?.let { ecritures += db.collection("reglages").document("enfants") to Enfants.fromMap(carte(it)).toMap() }
+        o.optString("couple").takeIf { it.isNotBlank() }?.let { ecritures += db.collection("reglages").document("couple") to mapOf("debut" to it, "actif" to true) }
+        ecritures.chunked(400).forEach { part ->
+            val b = db.batch()
+            part.forEach { (ref, data) -> b.set(ref, data) }
+            b.commit()
+            n += part.size
+        }
+        return n
+    }
+
     fun replanifierRappels() {
         val m = moi ?: return
-        Rappels.planifier(ctx, _state.value.evenements, _state.value.anniversaires, _state.value.couple, m)
+        Rappels.planifier(ctx, _state.value.evenements, _state.value.anniversaires, _state.value.couple, m, resumeSemaine(_state.value, m))
     }
 
     fun saveRoulement(w: Who, r: Roulement) {
@@ -240,4 +302,27 @@ class Repo private constructor(private val ctx: Context) {
         @Volatile private var inst: Repo? = null
         fun get(ctx: Context) = inst ?: synchronized(this) { inst ?: Repo(ctx.applicationContext).also { inst = it } }
     }
+}
+
+/** Résumé envoyé le dimanche à 19h : la semaine qui suit, pour [w]. Null si rien de prévu à 19h à venir. */
+fun resumeSemaine(s: AgendaState, w: Who, maintenant: java.time.LocalDateTime = java.time.LocalDateTime.now()): Pair<java.time.LocalDateTime, String>? {
+    var dim = maintenant.toLocalDate()
+    while (dim.dayOfWeek != java.time.DayOfWeek.SUNDAY) dim = dim.plusDays(1)
+    var quand = dim.atTime(19, 0)
+    if (!quand.isAfter(maintenant)) { dim = dim.plusWeeks(1); quand = dim.atTime(19, 0) }
+    val jours = (1L..7L).map { dim.plusDays(it) }
+    val court = { d: java.time.LocalDate -> JOURS_LONGS[d.dayOfWeek.value - 1].take(3) + "." }
+    val vus = jours.associateWith { s.vu(w, it) }
+    val parties = mutableListOf<String>()
+    vus.filter { it.value.etat == Etat.REPOS }.keys.takeIf { it.isNotEmpty() }?.let { l -> parties += "Repos " + l.joinToString(", ") { court(it) } }
+    listOf(Etat.CONGE, Etat.RECUP, Etat.FRAC).forEach { e ->
+        vus.filter { it.value.etat == e }.keys.takeIf { it.isNotEmpty() }?.let { l -> parties += e.label + " " + l.joinToString(", ") { court(it) } }
+    }
+    vus.filter { it.value.remplacement.isNotBlank() }.keys.takeIf { it.isNotEmpty() }?.let { l -> parties += "Ordo " + l.joinToString(", ") { court(it) } }
+    vus.filter { it.value.heureSup }.keys.takeIf { it.isNotEmpty() }?.let { l -> parties += "+1h " + l.joinToString(", ") { court(it) } }
+    val nbRdv = s.evenements.count { e -> e.visiblePar(w) && e.concerne(w) && jours.any { e.couvre(it) } }
+    if (nbRdv > 0) parties += "$nbRdv rdv"
+    val communs = jours.filter { d -> Who.entries.all { s.vu(it, d).etat.off } }
+    if (communs.isNotEmpty()) parties += "Repos ensemble " + communs.joinToString(", ") { court(it) }
+    return quand to parties.joinToString(" · ").ifBlank { "Rien de particulier" }
 }

@@ -190,6 +190,16 @@ class ModelTest {
         assertEquals(null, vacances(d("2026-12-18")))
     }
 
+    @Test fun resumeDuDimanche() {
+        val st = AgendaState()
+        // Mardi 8/12/2026 → dimanche 13 à 19h, semaine du 14 au 20 (Thomas : repos samedi 19, dimanche 20)
+        val (quand, texte) = resumeSemaine(st, Who.THOMAS, java.time.LocalDateTime.of(2026, 12, 8, 6, 0))!!
+        assertEquals(java.time.LocalDateTime.of(2026, 12, 13, 19, 0), quand)
+        assertTrue(texte, texte.startsWith("Repos sam., dim."))
+        // Dimanche 20h : on passe au dimanche suivant
+        assertEquals(d("2026-12-20"), resumeSemaine(st, Who.THOMAS, java.time.LocalDateTime.of(2026, 12, 13, 20, 0))!!.first.toLocalDate())
+    }
+
     @Test fun rappel() {
         val e = Evenement(date = d("2026-12-02"), heure = "14:30", rappel = 60)
         val attendu = d("2026-12-02").atTime(13, 30).toInstant(ZoneOffset.UTC).toEpochMilli()

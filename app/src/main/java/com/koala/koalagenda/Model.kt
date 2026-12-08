@@ -291,6 +291,16 @@ data class Compteur(
     val remplacements: List<Pair<LocalDate, String>> = emptyList(),
 )
 
+/** Par mois (0 = janvier) : nombre d'Ordo et d'heures sup de [w] l'année [annee]. */
+fun statsMois(jours: Collection<Jour>, w: Who, annee: Int): Pair<IntArray, IntArray> {
+    val ordo = IntArray(12); val sup = IntArray(12)
+    jours.filter { it.who == w && it.date.year == annee && (it.etat == null || it.etat == Etat.TRAVAIL) }.forEach {
+        if (it.remplacement.isNotBlank()) ordo[it.date.monthValue - 1]++
+        if (it.heureSup) sup[it.date.monthValue - 1]++
+    }
+    return ordo to sup
+}
+
 fun compter(jours: Collection<Jour>, w: Who, annee: Int): Compteur {
     val miens = jours.filter { it.who == w && it.date.year == annee }
     return Compteur(

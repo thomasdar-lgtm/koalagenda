@@ -10,6 +10,19 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -109,6 +122,15 @@ fun App(repo: Repo) {
     var vueSemaine by remember { mutableStateOf(false) }
     var semaine by remember { mutableStateOf(lundi(LocalDate.now())) }
     val state by repo.state.collectAsState()
+    // Annulation de la dernière modification groupée (échange, congés, Ordo, période)
+    var annul by remember { mutableStateOf<Pair<String, List<Jour>>?>(null) }
+    LaunchedEffect(annul) { if (annul != null) { kotlinx.coroutines.delay(7000); annul = null } }
+    fun appliquer(l: List<Jour>, message: String) {
+        if (l.isEmpty()) { toast(ctx, "Aucun changement"); return }
+        val avant = l.map { state.jours[it.id] ?: Jour(it.who, it.date) }
+        repo.saveJours(l)
+        annul = message to avant
+    }
     val upd = remember { UpdateState() }
     LaunchedEffect(Unit) { upd.info = runCatching { Updater.check() }.getOrNull() }
 
@@ -152,14 +174,13 @@ fun App(repo: Repo) {
                         val res = sel.qui.associateWith { w -> echangerRepos(state.roulement(w), state.jours, w, a, b, now) }
                         val ok = res.filterValues { it != null }
                         val ko = res.filterValues { it == null }.keys
-                        ok.values.forEach { repo.saveJours(it!!) }
+                        if (ok.isNotEmpty()) appliquer(ok.values.flatMap { it!! }, "Repos déplacé")
                         if (ko.isNotEmpty()) toast(ctx, "Impossible pour ${ko.joinToString(" et ") { it.label }} : choisis un jour travaillé")
-                        else { toast(ctx, "Repos déplacé"); selection = null }
+                        else selection = null
                     } else {
                         val l = if (sel.ordo) appliquerOrdo(state.roulement(sel.who), state.jours, sel.who, sel.avant, sel.jours, now)
                         else appliquerEtat(state.jours, sel.who, sel.etat, sel.avant, sel.jours, now)
-                        repo.saveJours(l)
-                        toast(ctx, "${l.size} jour(s) modifié(s)")
+                        appliquer(l, "${l.size} jour(s) modifié(s)")
                         selection = null
                     }
                 },
@@ -174,6 +195,8 @@ fun App(repo: Repo) {
                 onApparence = { screen = Screen.Apparence },
                 onAnniversaires = { screen = Screen.Anniversaires },
                 onRappels = { repo.replanifierRappels() },
+                onExporter = { repo.exporter() },
+                onImporter = { repo.importer(it) },
                 enfants = state.enfants,
                 onEnfants = { repo.saveEnfants(it) },
 
@@ -232,8 +255,7 @@ fun App(repo: Repo) {
             is Screen.Periode -> PeriodeScreen(
                 state, m, s.debut,
                 onApply = {
-                    repo.saveJours(it)
-                    toast(ctx, "${it.size} jour(s) modifié(s)")
+                    appliquer(it, "${it.size} jour(s) modifié(s)")
                     screen = s.from
                 },
                 onBack = { screen = s.from },
@@ -246,6 +268,18 @@ fun App(repo: Repo) {
             )
 
             Screen.Compteurs -> CompteursScreen(state, onBack = { screen = Screen.Reglages })
+        }
+        annul?.let { (msg, avant) ->
+            Row(
+                Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(16.dp).fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp)).background(Navy4).padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(msg, color = Encre, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = { repo.saveJours(avant); annul = null; toast(ctx, "Annulé") }) {
+                    Text("Annuler", color = Yellow, fontWeight = FontWeight.Black)
+                }
+            }
         }
     }
 }

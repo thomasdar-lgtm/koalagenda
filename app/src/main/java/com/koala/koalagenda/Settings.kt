@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -221,9 +222,9 @@ fun CompteursScreen(state: AgendaState, onBack: () -> Unit) {
                     Ligne("Fracs", "${c.fracs}", Purple)
                     Ligne("Heures sup", "${c.heuresSup}", Encre)
                     Ligne("Remplacements", "${c.remplacements.size}", Encre)
-                    c.remplacements.forEach { (d, p) ->
-                        Text("· ${fmtCourt(d)} : $p", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, top = 2.dp))
-                    }
+                    val (ordo, sup) = statsMois(state.jours.values, w, annee)
+                    if (ordo.any { it > 0 }) Histogramme("Ordo par mois", ordo, BleuRemplacement)
+                    if (sup.any { it > 0 }) Histogramme("Heures sup par mois", sup, whoColor(w))
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -253,6 +254,8 @@ fun ReglagesScreen(
     onApparence: () -> Unit,
     onAnniversaires: () -> Unit,
     onRappels: () -> Unit,
+    onExporter: () -> String,
+    onImporter: (String) -> Int,
     enfants: Enfants,
     onEnfants: (Enfants) -> Unit,
 
@@ -326,6 +329,54 @@ fun ReglagesScreen(
                     saintOn = on
                     Rappels.reglerSaint(ctx, on, saintH); onRappels()
                 })
+            }
+            Spacer(Modifier.height(10.dp))
+            // Sauvegarde
+            val exporter = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
+            ) { uri ->
+                if (uri != null) runCatching {
+                    ctx.contentResolver.openOutputStream(uri)?.use { it.write(onExporter().toByteArray()) }
+                }.onSuccess { toast(ctx, "Sauvegarde enregistrée") }.onFailure { toast(ctx, "Échec : ${it.message}") }
+            }
+            var aRestaurer by remember { mutableStateOf<String?>(null) }
+            val importer = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+            ) { uri ->
+                if (uri != null) runCatching {
+                    ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                }.onSuccess { aRestaurer = it }.onFailure { toast(ctx, "Lecture impossible") }
+            }
+            Row(
+                Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(Navy2)
+                    .padding(start = 16.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("💾", fontSize = 20.sp)
+                Spacer(Modifier.width(10.dp))
+                Text("Sauvegarde", color = Encre, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                androidx.compose.material3.TextButton(onClick = {
+                    exporter.launch("koalagenda-${LocalDate.now()}.json")
+                }) { Text("Exporter", color = Yellow, fontWeight = FontWeight.Bold) }
+                androidx.compose.material3.TextButton(onClick = { importer.launch(arrayOf("application/json", "*/*")) }) {
+                    Text("Restaurer", color = Muted)
+                }
+            }
+            aRestaurer?.let { json ->
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { aRestaurer = null },
+                    title = { Text("Restaurer cette sauvegarde ?") },
+                    text = { Text("Les éléments de la sauvegarde remplaceront ceux qui ont le même identifiant. Rien d'autre n'est supprimé.") },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = {
+                            aRestaurer = null
+                            runCatching { onImporter(json) }
+                                .onSuccess { toast(ctx, "$it éléments restaurés") }
+                                .onFailure { toast(ctx, "Fichier invalide") }
+                        }) { Text("Restaurer", color = Yellow) }
+                    },
+                    dismissButton = { androidx.compose.material3.TextButton(onClick = { aRestaurer = null }) { Text("Annuler") } },
+                )
             }
             Spacer(Modifier.height(10.dp))
             // Ce téléphone
@@ -515,6 +566,26 @@ fun ApparenceScreen(onCouleur: (Who, Long) -> Unit, onBack: () -> Unit) {
                 Nuancier(Theme.valeur(cle), onOk = { Theme.changer(ctx, cle, it); nuancier = null }, onDismiss = { nuancier = null })
             }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** Petit graphique en barres : une barre par mois. */
+@Composable
+private fun Histogramme(titre: String, valeurs: IntArray, couleur: Color) {
+    val max = (valeurs.maxOrNull() ?: 0).coerceAtLeast(1)
+    Text(titre, color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+    Row(Modifier.fillMaxWidth().height(86.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+        valeurs.forEachIndexed { i, v ->
+            Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                if (v > 0) Text("$v", color = Encre, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Box(
+                    Modifier.fillMaxWidth().height((52f * v / max).coerceAtLeast(if (v > 0) 4f else 2f).dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                        .background(if (v > 0) couleur else Navy3),
+                )
+                Text(MOIS[i].take(1).uppercase(), color = Muted, fontSize = 10.sp)
+            }
         }
     }
 }

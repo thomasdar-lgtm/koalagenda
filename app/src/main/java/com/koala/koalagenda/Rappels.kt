@@ -96,7 +96,10 @@ object Rappels {
         }
     }
 
-    fun planifier(ctx: Context, evenements: List<Evenement>, anniversaires: List<Anniversaire>, couple: java.time.LocalDate?, moi: Who) {
+    fun planifier(
+        ctx: Context, evenements: List<Evenement>, anniversaires: List<Anniversaire>, couple: java.time.LocalDate?, moi: Who,
+        resume: Pair<java.time.LocalDateTime, String>? = null,
+    ) {
         val am = ctx.getSystemService(AlarmManager::class.java) ?: return
         val now = System.currentTimeMillis()
         val nouveaux = evenements
@@ -109,7 +112,11 @@ object Rappels {
                     if (!e.journee) append(" à ${e.heure.replace(":", "h")}")
                 }
                 Item("${e.id}_${e.majLe}", at, e.titre.ifBlank { "Rdv" }, quand)
-            } + saintsAVenir(ctx, now) + listOfNotNull(couple?.let { debut ->
+            } + saintsAVenir(ctx, now) + listOfNotNull(resume?.let { (quand, texte) ->
+                val at = quand.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                // l'id change avec le texte : la notification suit les changements de la semaine
+                if (at <= now) null else Item("resume_${quand.toLocalDate()}_${texte.hashCode()}", at, "📅 Ta semaine", texte)
+            }) + listOfNotNull(couple?.let { debut ->
                 val jour = prochainMoisEnsemble(debut, java.time.LocalDate.now())
                 val n = moisEnsemble(debut, jour)
                 val at = jour.atTime(8, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
