@@ -150,9 +150,11 @@ data class Jour(
     val remplacement: String = "",
     val note: String = "",
     val majLe: Long = 0,
+    /** Jour de repos travaillé en plus (journée supplémentaire). */
+    val journeeSup: Boolean = false,
 ) {
     val id get() = idDe(who, date)
-    val vide get() = etat == null && !heureSup && remplacement.isBlank() && note.isBlank()
+    val vide get() = etat == null && !heureSup && remplacement.isBlank() && note.isBlank() && !journeeSup
 
     fun toMap(): Map<String, Any> = mapOf(
         "who" to who.id,
@@ -162,6 +164,7 @@ data class Jour(
         "remplacement" to remplacement.trim(),
         "note" to note.trim(),
         "majLe" to majLe,
+        "journeeSup" to journeeSup,
     )
 
     companion object {
@@ -177,6 +180,7 @@ data class Jour(
                 remplacement = (m["remplacement"] as? String).orEmpty(),
                 note = (m["note"] as? String).orEmpty(),
                 majLe = anyToLong(m["majLe"]),
+                journeeSup = m["journeeSup"] == true,
             )
         }
     }
@@ -189,6 +193,7 @@ data class JourVu(
     val heureSup: Boolean,
     val remplacement: String,
     val note: String,
+    val journeeSup: Boolean = false,
 )
 
 fun jourVu(r: Roulement, j: Jour?, d: LocalDate): JourVu {
@@ -200,6 +205,7 @@ fun jourVu(r: Roulement, j: Jour?, d: LocalDate): JourVu {
         heureSup = (j?.heureSup ?: false) && etat == Etat.TRAVAIL,
         remplacement = if (etat == Etat.TRAVAIL) j?.remplacement.orEmpty() else "",
         note = j?.note.orEmpty(),
+        journeeSup = (j?.journeeSup ?: false) && etat == Etat.TRAVAIL,
     )
 }
 
@@ -289,6 +295,7 @@ data class Compteur(
     val fracs: Int = 0,
     val heuresSup: Int = 0,
     val remplacements: List<Pair<LocalDate, String>> = emptyList(),
+    val journeesSup: Int = 0,
 )
 
 /** Par mois (0 = janvier) : nombre d'Ordo et d'heures sup de [w] l'année [annee]. */
@@ -301,9 +308,14 @@ fun statsMois(jours: Collection<Jour>, w: Who, annee: Int): Pair<IntArray, IntAr
     return ordo to sup
 }
 
-fun compter(jours: Collection<Jour>, w: Who, annee: Int): Compteur {
-    val miens = jours.filter { it.who == w && it.date.year == annee }
+fun compter(jours: Collection<Jour>, w: Who, annee: Int): Compteur =
+    compter(jours, w, LocalDate.of(annee, 1, 1), LocalDate.of(annee, 12, 31))
+
+/** Compteurs de [w] du [du] au [au] inclus. */
+fun compter(jours: Collection<Jour>, w: Who, du: LocalDate, au: LocalDate): Compteur {
+    val miens = jours.filter { it.who == w && !it.date.isBefore(du) && !it.date.isAfter(au) }
     return Compteur(
+        journeesSup = miens.count { it.journeeSup && it.etat == Etat.TRAVAIL },
         conges = miens.count { it.etat == Etat.CONGE },
         recups = miens.count { it.etat == Etat.RECUP },
         fracs = miens.count { it.etat == Etat.FRAC },

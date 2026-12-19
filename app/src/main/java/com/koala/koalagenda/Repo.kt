@@ -320,6 +320,7 @@ fun resumeSemaine(s: AgendaState, w: Who, maintenant: java.time.LocalDateTime = 
     }
     vus.filter { it.value.remplacement.isNotBlank() }.keys.takeIf { it.isNotEmpty() }?.let { l -> parties += "Ordo " + l.joinToString(", ") { court(it) } }
     vus.filter { it.value.heureSup }.keys.takeIf { it.isNotEmpty() }?.let { l -> parties += "+1h " + l.joinToString(", ") { court(it) } }
+    vus.filter { it.value.journeeSup }.keys.takeIf { it.isNotEmpty() }?.let { l -> parties += "J. supp " + l.joinToString(", ") { court(it) } }
     val nbRdv = s.evenements.count { e -> e.visiblePar(w) && e.concerne(w) && jours.any { e.couvre(it) } }
     if (nbRdv > 0) parties += "$nbRdv rdv"
     val communs = jours.filter { d -> Who.entries.all { s.vu(it, d).etat.off } }

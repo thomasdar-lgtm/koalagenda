@@ -200,6 +200,22 @@ class ModelTest {
         assertEquals(d("2026-12-20"), resumeSemaine(st, Who.THOMAS, java.time.LocalDateTime.of(2026, 12, 13, 20, 0))!!.first.toLocalDate())
     }
 
+    @Test fun journeesSupEtPeriode() {
+        val j = Jour(Who.THOMAS, d("2026-12-19"), Etat.TRAVAIL, journeeSup = true)
+        assertEquals(j, Jour.fromMap(j.toMap()))
+        assertTrue(jourVu(thomas, j, j.date).journeeSup)
+        val l = listOf(
+            j,
+            Jour(Who.THOMAS, d("2026-12-10"), heureSup = true),
+            Jour(Who.THOMAS, d("2026-11-05"), heureSup = true),
+            Jour(Who.THOMAS, d("2026-12-26"), Etat.REPOS, journeeSup = true), // repos : ne compte pas
+        )
+        val c = compter(l, Who.THOMAS, d("2026-12-01"), d("2026-12-31"))
+        assertEquals(1, c.journeesSup)
+        assertEquals(1, c.heuresSup)
+        assertEquals(2, compter(l, Who.THOMAS, d("2026-11-01"), d("2026-12-31")).heuresSup)
+    }
+
     @Test fun rappel() {
         val e = Evenement(date = d("2026-12-02"), heure = "14:30", rappel = 60)
         val attendu = d("2026-12-02").atTime(13, 30).toInstant(ZoneOffset.UTC).toEpochMilli()

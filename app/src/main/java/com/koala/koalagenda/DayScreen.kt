@@ -153,6 +153,7 @@ private fun CarteJour(r: Roulement, j: Jour, onChange: (Jour) -> Unit) {
             Text(j.who.label, color = Encre, fontWeight = FontWeight.Black, fontSize = 17.sp, modifier = Modifier.weight(1f))
             val resume = buildString {
                 append(if (v.etat == Etat.TRAVAIL) (if (v.heureSup) "4h – 12h21" else "5h – 12h21") else v.etat.label)
+                if (v.journeeSup) append(" · J. supp")
                 if (v.remplacement.isNotBlank()) append(" · ").append(v.remplacement)
             }
             Text(resume, color = if (v.etat.off) couleur else Muted, fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -168,6 +169,14 @@ private fun CarteJour(r: Roulement, j: Jour, onChange: (Jour) -> Unit) {
             }
             if (v.etat == Etat.TRAVAIL) {
                 Spacer(Modifier.height(8.dp))
+                // Repos changé en travail : journée supplémentaire ?
+                if (r.etatAuto(j.date).off) Row(
+                    Modifier.fillMaxWidth().clickable { onChange(j.copy(journeeSup = !j.journeeSup)) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Journée supp", color = Encre, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Checkbox(checked = j.journeeSup, onCheckedChange = { onChange(j.copy(journeeSup = it)) })
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Heure sup", color = Encre, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
                     Switch(checked = j.heureSup, onCheckedChange = { onChange(j.copy(heureSup = it)) })

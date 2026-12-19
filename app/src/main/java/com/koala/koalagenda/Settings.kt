@@ -206,6 +206,8 @@ fun CompteursScreen(state: AgendaState, onBack: () -> Unit) {
             IconButton(onClick = { annee++ }) { Icon(Icons.Filled.KeyboardArrowRight, "Année suivante", tint = Encre) }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            RecapPeriode(state)
+            Section("Année $annee")
             Who.entries.forEach { w ->
                 val c = compter(state.jours.values, w, annee)
                 val quota = state.roulement(w).congesParAn
@@ -221,6 +223,7 @@ fun CompteursScreen(state: AgendaState, onBack: () -> Unit) {
                     Ligne("Récups", "${c.recups}", Blue)
                     Ligne("Fracs", "${c.fracs}", Purple)
                     Ligne("Heures sup", "${c.heuresSup}", Encre)
+                    Ligne("Journées supp", "${c.journeesSup}", Encre)
                     Ligne("Remplacements", "${c.remplacements.size}", Encre)
                     val (ordo, sup) = statsMois(state.jours.values, w, annee)
                     if (ordo.any { it > 0 }) Histogramme("Ordo par mois", ordo, BleuRemplacement)
@@ -228,6 +231,45 @@ fun CompteursScreen(state: AgendaState, onBack: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** Heures sup et journées supp sur une période au choix. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RecapPeriode(state: AgendaState) {
+    val auj = LocalDate.now()
+    var du by remember { mutableStateOf(auj.withDayOfMonth(1)) }
+    var au by remember { mutableStateOf(auj.withDayOfMonth(auj.lengthOfMonth())) }
+    val prec = auj.minusMonths(1)
+    val choix = listOf(
+        "Ce mois" to (auj.withDayOfMonth(1) to auj.withDayOfMonth(auj.lengthOfMonth())),
+        "Mois dernier" to (prec.withDayOfMonth(1) to prec.withDayOfMonth(prec.lengthOfMonth())),
+        "Cette année" to (LocalDate.of(auj.year, 1, 1) to LocalDate.of(auj.year, 12, 31)),
+    )
+    Section("Récap sur une période")
+    Carte {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            choix.forEach { (nom, p) -> Choix(nom, du == p.first && au == p.second) { du = p.first; au = p.second } }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DateChamp("Du", du, Modifier.weight(1f), court = true) { du = it; if (au.isBefore(it)) au = it }
+            DateChamp("Au", au, Modifier.weight(1f), court = true) { au = it; if (it.isBefore(du)) du = it }
+        }
+        Spacer(Modifier.height(12.dp))
+        Who.entries.forEach { w ->
+            val c = compter(state.jours.values, w, du, au)
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Avatar(w, 24)
+                Spacer(Modifier.width(10.dp))
+                Text(w.label, color = Encre, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("${c.heuresSup} h sup", color = whoColor(w), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                    Text("${c.journeesSup} journée${if (c.journeesSup > 1) "s" else ""} supp", color = whoColor(w), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                }
+            }
         }
     }
 }

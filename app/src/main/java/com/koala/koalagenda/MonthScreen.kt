@@ -449,6 +449,11 @@ private fun Emplacement(v: JourVu, couleur: Color, taille: androidx.compose.ui.u
             contentAlignment = Alignment.Center,
         ) { if (v.heureSup) Text("+1", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black, style = Serre) }
 
+        v.journeeSup -> Box(
+            Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp)).border(1.5.dp, couleur, RoundedCornerShape(6.dp)),
+            contentAlignment = Alignment.Center,
+        ) { Text(if (v.heureSup) "JS+" else "JS", color = couleur, fontSize = 9.sp, fontWeight = FontWeight.Black, style = Serre) }
+
         v.heureSup -> Text("+1", color = couleur, fontSize = 11.sp, fontWeight = FontWeight.Black, style = Serre)
     }
 }
@@ -695,6 +700,7 @@ private fun VueSemaine(
                         val c = whoColor(w)
                         val texte = buildList {
                             if (v.etat.off) add(v.etat.label)
+                            if (v.journeeSup) add("J. supp")
                             if (v.remplacement.isNotBlank()) add(v.remplacement)
                             if (v.heureSup) add("+1h")
                         }
