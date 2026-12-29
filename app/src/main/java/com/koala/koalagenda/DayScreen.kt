@@ -164,8 +164,18 @@ private fun CarteJour(r: Roulement, j: Jour, onChange: (Jour) -> Unit) {
         }
         if (ouvert) Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Choix("Auto", j.etat == null, Muted) { onChange(j.copy(etat = null)) }
-                Etat.entries.forEach { e -> Choix(e.label, j.etat == e, couleur) { onChange(j.copy(etat = e)) } }
+                val ordo = j.remplacement.isNotBlank()
+                Choix("Auto", j.etat == null && !ordo, Muted) { onChange(j.copy(etat = null, remplacement = "")) }
+                Etat.entries.forEach { e ->
+                    Choix(e.label, j.etat == e && !ordo, couleur) { onChange(j.copy(etat = e, remplacement = "")) }
+                }
+                // Ordo : jour travaillé en remplacement (un repos sélectionné passe en travail)
+                Choix("Ordo", ordo, BleuRemplacement) {
+                    onChange(
+                        if (ordo) j.copy(remplacement = "")
+                        else j.copy(remplacement = "Ordo", etat = if (r.etatAuto(j.date).off) Etat.TRAVAIL else j.etat?.takeIf { it == Etat.TRAVAIL })
+                    )
+                }
             }
             if (v.etat == Etat.TRAVAIL) {
                 Spacer(Modifier.height(8.dp))
@@ -180,18 +190,6 @@ private fun CarteJour(r: Roulement, j: Jour, onChange: (Jour) -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Heure sup", color = Encre, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
                     Switch(checked = j.heureSup, onCheckedChange = { onChange(j.copy(heureSup = it)) })
-                }
-                Row(
-                    Modifier.fillMaxWidth().clickable {
-                        onChange(j.copy(remplacement = if (j.remplacement.isBlank()) "Ordo" else ""))
-                    },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Ordo", color = Encre, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    Checkbox(
-                        checked = j.remplacement.isNotBlank(),
-                        onCheckedChange = { onChange(j.copy(remplacement = if (it) "Ordo" else "")) },
-                    )
                 }
             }
             Spacer(Modifier.height(4.dp))
